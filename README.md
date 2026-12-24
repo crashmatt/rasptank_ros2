@@ -149,8 +149,9 @@ The image is headless (no RViz). It runs as your user, so build output stays you
 
 1. Flash **Ubuntu Server 24.04 64-bit** (Raspberry Pi Imager). A spare SD card keeps the old setup intact.
 2. Enable I2C (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`), then
-   `sudo usermod -aG dialout $USER`, and log out and back in. On this image `dialout` owns both
-   `/dev/i2c-1` and `/dev/gpiochip0`; check with `ls -l` if access is refused.
+   `sudo apt install i2c-tools && sudo usermod -aG dialout,i2c $USER`, and log out and back in.
+   `dialout` owns `/dev/gpiochip0`; installing `i2c-tools` creates the `i2c` group and gives it
+   `/dev/i2c-1`. Check with `ls -l` if access is refused.
 3. Add the ROS apt source as in "PC setup", but install `ros-jazzy-ros-base` (no desktop needed) with
    `build-essential python3-colcon-common-extensions python3-rosdep liblgpio-dev git`, and run
    `sudo rosdep init && rosdep update`. Then get and build the code, without the simulation and the
