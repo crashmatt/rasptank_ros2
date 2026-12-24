@@ -40,10 +40,11 @@
       <param name="pin_enable">${pin_enable}</param>
       <param name="reversed">${reversed}</param>
       <param name="max_wheel_velocity">${max_wheel_velocity}</param>
-      <param name="min_duty">${min_duty}</param>
+      <xacro:property name="raw" value="$(arg raw_track_duty)"/>
+      <param name="min_duty">${0.0 if raw else min_duty}</param>
       <param name="start_duty">${start_duty}</param>
-      <param name="start_time">${start_time}</param>
-      <param name="zero_threshold">${zero_threshold}</param>
+      <param name="start_time">${0.0 if raw else start_time}</param>
+      <param name="zero_threshold">${0.005 if raw else zero_threshold}</param>
     </joint>
   </xacro:macro>
 
@@ -51,7 +52,8 @@
   <xacro:macro name="track_joints">
     <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot.
 
-         The tracks have different stiction, so each has its own settings. MEASURE per track:
+         The tracks have different stiction, so each has its own settings. MEASURE per track
+         with calibrate_tracks.py (rasptank_bringup):
            min_duty    lowest duty that keeps a moving track going
            start_duty  duty that reliably starts a stopped track, plus a margin
            start_time  how long to apply start_duty at each start, in s (0 = off, max 0.5)

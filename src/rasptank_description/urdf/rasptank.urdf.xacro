@@ -12,6 +12,8 @@
   <xacro:arg name="use_mock_hardware" default="false"/>
   <xacro:arg name="gpio_chip" default="0"/>
   <xacro:arg name="use_imu" default="true"/>
+  <!-- true: duty is simply velocity / max_wheel_velocity, for calibrate_tracks.py. -->
+  <xacro:arg name="raw_track_duty" default="false"/>
   <!-- Gazebo: set by bringup.launch.py use_sim:=true. -->
   <xacro:arg name="use_sim" default="false"/>
   <xacro:arg name="controllers_file" default=""/>

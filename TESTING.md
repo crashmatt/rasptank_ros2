@@ -40,8 +40,11 @@ each side:
 | `static_duty` | Stiction: duty needed to start a stopped track |
 | `kinetic_duty` | Running friction: duty lost while moving |
 
-The values are placeholders, with the right track stiffer. To measure them, put the robot on the
-ground, raise one track's duty slowly until it starts, then lower it until it stops. Ground friction
+The values are placeholders, with the right track stiffer. `calibrate_tracks.py` measures them on the
+robot (see the README). To try it in the simulation, launch with `raw_track_duty:=true` and run
+`ros2 run rasptank_bringup calibrate_tracks.py --ros-args -p use_sim_time:=true`.
+
+Ground friction
 (`track_grip`, `track_skid`) is in `rasptank.gazebo.xacro`; tune `track_skid` until a turn on the
 spot matches the robot.
 

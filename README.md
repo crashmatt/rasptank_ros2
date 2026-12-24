@@ -145,17 +145,32 @@ All of these are estimates or carried over, and need checking on the robot:
 - [ ] `sprocket_radius`, `track_separation` and the other dimensions in `rasptank.urdf.xacro`.
   Keep `wheel_radius`/`wheel_separation` in `controllers.yaml` in step.
 - [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
-- [ ] Per track, in `rasptank.ros2_control.xacro`: `min_duty` (lowest duty that keeps it moving) and
-  `start_duty` (duty that reliably starts it, plus a margin). `start_time` is the length of the push.
-- [ ] `wheel_separation_multiplier`: skid-steer slip (command 360°, measure the actual turn).
-- [ ] The same measurements, without margin, for the simulation: `kinetic_duty` and `static_duty` in
-  `rasptank_sim/config/track_motors.yaml`.
+- [ ] Track friction, per side: run `calibrate_tracks.py` (below) and copy in the values it prints.
 - [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
 - [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
 - [ ] IMU mounting: tilt the robot and check the signs on `/imu/data_raw`, then set `rpy` on `imu_joint`.
 - [ ] Accelerometer `accel_offset_*` and `accel_scale_*` in `rasptank.ros2_control.xacro`: rest the robot
   with each axis up, then down. `offset = (up + down) / 2`, `scale = 9.80665 / ((up - down) / 2)`.
 - [ ] Servo `center_offset_us` trims (carried from `pi_robot`, currently 0).
+
+### Track friction
+
+The two tracks have different stiction. `calibrate_tracks.py` drives one track at a time and uses the
+gyro to see when the robot starts and stops turning. Put the robot on its normal floor, not on the
+stand, with half a metre clear all round and a charged battery. Then, on the Pi:
+
+```bash
+ros2 launch rasptank_bringup bringup.launch.py raw_track_duty:=true rviz:=false
+# in another terminal
+ros2 run rasptank_bringup calibrate_tracks.py
+```
+
+It turns the robot slowly back and forth for a minute or two and prints `min_duty` and `start_duty` for
+`rasptank.ros2_control.xacro`, plus matching values for the simulation. Ctrl+C stops it. It also
+reports motors that are swapped or reversed. Restart bringup without `raw_track_duty` afterwards.
+
+Pivoting on one track also drags the other one sideways, so the values are somewhat higher than
+driving straight needs. If the robot jumps off at low speed, lower `min_duty` on both sides equally.
 
 ## Roadmap
 

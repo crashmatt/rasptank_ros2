@@ -37,6 +37,7 @@ def generate_launch_description():
             ' gpio_chip:=', LaunchConfiguration('gpio_chip'),
             ' use_imu:=', use_imu,
             ' use_sim:=', use_sim,
+            ' raw_track_duty:=', LaunchConfiguration('raw_track_duty'),
             ' controllers_file:=', controllers_file,
         ]),
         value_type=str)
@@ -50,6 +51,8 @@ def generate_launch_description():
                               description='gpiochip number for the motor pins'),
         DeclareLaunchArgument('use_imu', default_value='true',
                               description='false: run without the MPU6050'),
+        DeclareLaunchArgument('raw_track_duty', default_value='false',
+                              description='true: no friction compensation, for calibrate_tracks.py'),
         DeclareLaunchArgument('use_sim', default_value='false',
                               description='Set by rasptank_sim: Gazebo runs the controllers'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
