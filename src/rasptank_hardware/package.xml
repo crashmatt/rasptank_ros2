@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rasptank_hardware</name>
+  <version>0.1.0</version>
+  <description>ros2_control hardware plugins for the Adeept RaspTank Pro: L298 track motors (lgpio) and PCA9685 servos (i2c-dev), each with a mock mode.</description>
+  <maintainer email="noreply@example.com">crashmatt</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>hardware_interface</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_lifecycle</depend>
+  <!-- Optional: liblgpio-dev (apt) enables real GPIO. Without it only mock mode works. -->
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

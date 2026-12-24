@@ -1,0 +1,81 @@
+<?xml version="1.0"?>
+<!--
+  ros2_control hardware for the RaspTank Pro.
+  Pin numbers are BCM, from Adeept_RaspTankPro/server/move.py and
+  pi_robot/configs/sub/*.json. Servo calibration copied from pi_robot.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="servo_joint" params="name channel min_limit max_limit reset:=0 direction:=1
+                                           min_us:=800 max_us:=2200 range_deg:=126 offset:=0">
+    <joint name="${name}">
+      <command_interface name="position">
+        <param name="min">${min_limit*pi/180}</param>
+        <param name="max">${max_limit*pi/180}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">${reset*pi/180}</param>
+      </state_interface>
+      <param name="channel">${channel}</param>
+      <param name="min_us">${min_us}</param>
+      <param name="max_us">${max_us}</param>
+      <param name="angle_range_deg">${range_deg}</param>
+      <param name="center_offset_us">${offset}</param>
+      <param name="direction">${direction}</param>
+      <param name="min_limit_deg">${min_limit}</param>
+      <param name="max_limit_deg">${max_limit}</param>
+      <param name="reset_deg">${reset}</param>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="track_joint" params="name pin_a pin_b pin_enable reversed">
+    <joint name="${name}">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <param name="pin_a">${pin_a}</param>
+      <param name="pin_b">${pin_b}</param>
+      <param name="pin_enable">${pin_enable}</param>
+      <param name="reversed">${reversed}</param>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="rasptank_ros2_control" params="use_mock_hardware gpio_chip">
+
+    <ros2_control name="TrackDrive" type="system">
+      <hardware>
+        <plugin>rasptank_hardware/TrackDriveSystem</plugin>
+        <param name="mock_hardware">${use_mock_hardware}</param>
+        <param name="gpio_chip">${gpio_chip}</param>
+        <param name="pwm_frequency">1000</param>
+        <!-- Sprocket speed at 100% duty. MEASURE: time a straight run at full duty,
+             max_wheel_velocity = (distance / time) / sprocket_radius. -->
+        <param name="max_wheel_velocity">10.0</param>
+        <!-- Duty at which the tracks just start to move. MEASURE. -->
+        <param name="min_duty">0.20</param>
+        <param name="zero_threshold">0.02</param>
+      </hardware>
+      <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot. -->
+      <xacro:track_joint name="left_track_joint" pin_a="26" pin_b="21" pin_enable="4" reversed="true"/>
+      <xacro:track_joint name="right_track_joint" pin_a="27" pin_b="18" pin_enable="17" reversed="true"/>
+    </ros2_control>
+
+    <ros2_control name="ArmServos" type="system">
+      <hardware>
+        <plugin>rasptank_hardware/Pca9685ServoSystem</plugin>
+        <param name="mock_hardware">${use_mock_hardware}</param>
+        <param name="i2c_device">/dev/i2c-1</param>
+        <param name="i2c_address">0x40</param>
+        <param name="pwm_frequency">50</param>
+        <!-- false: servos keep holding when the stack stops, so the arm doesn't drop. -->
+        <param name="release_on_shutdown">false</param>
+      </hardware>
+      <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="-63" max_limit="63"/>
+      <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="-63" max_limit="45"/>
+      <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="-20" max_limit="45" direction="-1"/>
+      <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
+      <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45" reset="-20"/>
+    </ros2_control>
+
+  </xacro:macro>
+</robot>

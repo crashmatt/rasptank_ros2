@@ -1,0 +1,135 @@
+# rasptank_ros2
+
+ROS 2 (Jazzy) software for the **Adeept RaspTank Pro** (tracked base, 3-DOF arm with gripper,
+camera tilt, MPU6050, ultrasonic, IR line sensor, WS2812 LEDs, OLED).
+
+This replaces both the vendor code and the earlier custom ZMQ framework:
+
+| Folder | What it is |
+|---|---|
+| `../Adeept_RaspTankPro` | Vendor code (fork of `adeept/Adeept_RaspTankPro`). Reference for pins and hardware. |
+| `../pi_robot` | Previous custom framework (ZMQ, Qt). Reference for calibration, AHRS, optical flow, vision. |
+| `rasptank_ros2` (this) | ROS 2 workspace. |
+
+Open `rasptank_ros2.code-workspace` in VS Code to get all three side by side.
+
+## Packages
+
+| Package | Contents |
+|---|---|
+| `rasptank_description` | URDF/xacro model, `ros2_control` hardware description, RViz configs, `display.launch.py` |
+| `rasptank_hardware` | C++ `ros2_control` plugins: `TrackDriveSystem` (L298 via lgpio) and `Pca9685ServoSystem` (PCA9685 via i2c-dev). Both have a mock mode. |
+| `rasptank_bringup` | `bringup.launch.py` and `config/controllers.yaml` |
+
+Controllers:
+
+| Controller | Joints | Interface |
+|---|---|---|
+| `diff_drive_controller` | `left_track_joint`, `right_track_joint` | `/cmd_vel` (`geometry_msgs/TwistStamped`) → `/diff_drive_controller/odom` + TF `odom→base_footprint` |
+| `arm_controller` | `shoulder_pan_joint`, `shoulder_lift_joint`, `wrist_flex_joint` | `FollowJointTrajectory` action |
+| `gripper_controller` | `gripper_joint` | `FollowJointTrajectory` action |
+| `camera_tilt_controller` | `camera_tilt_joint` | `FollowJointTrajectory` action |
+| `joint_state_broadcaster` | all | `/joint_states` |
+
+## PC setup (Ubuntu 24.04)
+
+Install ROS 2 Jazzy natively (desktop, for RViz and rqt):
+
+```bash
+sudo apt install software-properties-common curl
+sudo add-apt-repository universe
+sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+  -o /usr/share/keyrings/ros-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
+  http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" \
+  | sudo tee /etc/apt/sources.list.d/ros2.list
+sudo apt update
+sudo apt install ros-jazzy-desktop python3-colcon-common-extensions python3-rosdep liblgpio-dev
+sudo rosdep init && rosdep update
+```
+
+(Check the [official install guide](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)
+if any step has changed.)
+
+Build:
+
+```bash
+cd rasptank_ros2
+source /opt/ros/jazzy/setup.bash
+rosdep install --from-paths src --ignore-src -y
+colcon build --symlink-install
+source install/setup.bash
+```
+
+## Run without hardware (mock)
+
+```bash
+ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true
+```
+
+In other terminals (each `source install/setup.bash`):
+
+```bash
+# drive (i/j/k/l keys)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
+# arm, gripper and camera tilt sliders
+ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
+```
+
+Just the model with joint sliders: `ros2 launch rasptank_description display.launch.py`.
+
+## Docker (clean build and tests, no ROS install needed)
+
+```bash
+docker/run.sh colcon build --symlink-install
+docker/run.sh bash -c "colcon test && colcon test-result --verbose"
+docker/run.sh bash      # shell with the workspace sourced
+```
+
+The image is headless (no RViz). It runs as your user, so build output stays yours.
+
+## On the robot (Pi 4)
+
+1. Flash **Ubuntu Server 24.04 64-bit** (Raspberry Pi Imager). A spare SD card keeps the old setup intact.
+2. Enable I2C (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`), then
+   `sudo usermod -aG dialout,i2c,gpio $USER` (create the `gpio` group with a udev rule if missing).
+3. Install `ros-jazzy-ros-base` (no desktop needed) plus `liblgpio-dev`, then build as above.
+4. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
+   RViz and teleop run on the PC. Both machines need the same `ROS_DOMAIN_ID` and the same network.
+   If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
+
+⚠️ **First run on real hardware: put the robot on a stand, tracks off the ground.**
+On activation every servo moves straight to its reset pose. There's no feedback, so the
+software can't know where the arm was.
+
+## Calibration TODO
+
+All of these are estimates or carried over, and need checking on the robot:
+
+- [ ] `sprocket_radius`, `track_separation` and the other dimensions in `rasptank.urdf.xacro`.
+  Keep `wheel_radius`/`wheel_separation` in `controllers.yaml` in step.
+- [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
+- [ ] `min_duty`: the lowest duty at which the tracks still move.
+- [ ] `wheel_separation_multiplier`: skid-steer slip (command 360°, measure the actual turn).
+- [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
+- [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
+- [ ] Servo `center_offset_us` trims (carried from `pi_robot`, currently 0).
+
+## Roadmap
+
+1. ✅ Model, hardware plugins with mock mode, controllers, teleop (this commit)
+2. Real hardware bring-up on the Pi
+3. Sensor nodes: MPU6050 → `sensor_msgs/Imu` (port `pi_robot` calibration) + `imu_filter_madgwick`;
+   ultrasonic → `sensor_msgs/Range`; IR line sensor
+4. Camera (`camera_ros`), then vision nodes ported from `pi_robot/image_process`
+5. Odometry: `robot_localization` EKF (IMU + optical flow from `pi_robot/tools/optical_flow.py`)
+6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
+
+## Notes
+
+- `build/`, `install/` and `log/` have the Dropbox-ignore attribute set, so build output isn't synced.
+  If you delete them, re-mark them after the next build:
+  `for d in build install log; do setfattr -n user.com.dropbox.ignored -v 1 $d; done`
+- ROS version: Jazzy on 24.04, supported to May 2029. The plugins already use the
+  `on_init(HardwareComponentInterfaceParams)` API that Kilted and Lyrical use, so a later move to
+  Lyrical (26.04) should be small.

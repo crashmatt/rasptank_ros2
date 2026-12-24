@@ -1,0 +1,12 @@
+<library path="rasptank_hardware">
+  <class name="rasptank_hardware/TrackDriveSystem"
+         type="rasptank_hardware::TrackDriveSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Two track motors on an L298 H-bridge (direction pins + PWM enable) via lgpio. Open loop.</description>
+  </class>
+  <class name="rasptank_hardware/Pca9685ServoSystem"
+         type="rasptank_hardware::Pca9685ServoSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Hobby servos on a PCA9685 over Linux i2c-dev. Position command, open-loop state.</description>
+  </class>
+</library>

@@ -1,0 +1,12 @@
+{
+  "folders": [
+    { "path": "." },
+    { "path": "../pi_robot", "name": "pi_robot (legacy, reference)" },
+    { "path": "../Adeept_RaspTankPro", "name": "Adeept_RaspTankPro (vendor, reference)" }
+  ],
+  "settings": {
+    "files.exclude": { "build": true, "install": true, "log": true },
+    "search.exclude": { "build": true, "install": true, "log": true },
+    "files.associations": { "*.xacro": "xml", "*.launch.py": "python" }
+  }
+}

@@ -1,0 +1,76 @@
+# ros2_control controllers for the RaspTank Pro (ROS 2 Jazzy).
+controller_manager:
+  ros__parameters:
+    update_rate: 50  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    diff_drive_controller:
+      type: diff_drive_controller/DiffDriveController
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    camera_tilt_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+diff_drive_controller:
+  ros__parameters:
+    left_wheel_names: ["left_track_joint"]
+    right_wheel_names: ["right_track_joint"]
+    # Must match rasptank_description/urdf/rasptank.urdf.xacro (MEASURE both).
+    wheel_radius: 0.022
+    wheel_separation: 0.135
+    # Skid-steer tracks slip when turning, so they turn slower than an ideal wheel pair.
+    # Tune: command a 360 deg spin, measure the actual angle, multiply this by
+    # (commanded / actual).
+    wheel_separation_multiplier: 1.0
+
+    # No encoders: odometry integrates the commanded velocities.
+    open_loop: true
+    position_feedback: false
+    odom_frame_id: odom
+    base_frame_id: base_footprint
+    enable_odom_tf: true  # turn off once robot_localization fuses the IMU
+    publish_rate: 20.0
+    pose_covariance_diagonal: [0.05, 0.05, 1000000.0, 1000000.0, 1000000.0, 0.2]
+    twist_covariance_diagonal: [0.05, 0.05, 1000000.0, 1000000.0, 1000000.0, 0.2]
+
+    # Safety: stop if no command arrives for this long (replaces pi_robot watchdog).
+    cmd_vel_timeout: 0.5
+
+    linear.x.has_velocity_limits: true
+    linear.x.max_velocity: 0.20      # m/s
+    linear.x.min_velocity: -0.20
+    linear.x.has_acceleration_limits: true
+    linear.x.max_acceleration: 0.5   # m/s^2
+    linear.x.min_acceleration: -0.5
+    angular.z.has_velocity_limits: true
+    angular.z.max_velocity: 2.0      # rad/s
+    angular.z.min_velocity: -2.0
+    angular.z.has_acceleration_limits: true
+    angular.z.max_acceleration: 4.0
+    angular.z.min_acceleration: -4.0
+
+arm_controller:
+  ros__parameters:
+    joints: [shoulder_pan_joint, shoulder_lift_joint, wrist_flex_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
+    allow_partial_joints_goal: true
+    state_publish_rate: 25.0
+    action_monitor_rate: 20.0
+
+gripper_controller:
+  ros__parameters:
+    joints: [gripper_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
+    state_publish_rate: 25.0
+
+camera_tilt_controller:
+  ros__parameters:
+    joints: [camera_tilt_joint]
+    command_interfaces: [position]
+    state_interfaces: [position]
+    state_publish_rate: 25.0
