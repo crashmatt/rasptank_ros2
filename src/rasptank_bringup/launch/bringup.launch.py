@@ -85,6 +85,8 @@ def generate_launch_description():
                               default_value=NotSubstitution(
                                   OrSubstitution(use_mock_hardware, use_sim)),
                               description='Start the Pi camera. Default: only on real hardware'),
+        DeclareLaunchArgument('use_ultrasonic', default_value=NotSubstitution(use_sim),
+                              description='Start the ultrasonic rangefinder. Default: not in simulation'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
 
         SetParameter('use_sim_time', use_sim),
@@ -138,6 +140,13 @@ def generate_launch_description():
         Node(package='robot_localization', executable='ekf_node', name='ekf_odom',
              parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'ekf.yaml'])],
              condition=IfCondition(use_ekf),
+             output='screen'),
+
+        Node(package='rasptank_hardware', executable='ultrasonic_node', name='ultrasonic',
+             parameters=[{'mock_hardware': ParameterValue(use_mock_hardware, value_type=bool),
+                          'gpio_chip': ParameterValue(
+                              LaunchConfiguration('gpio_chip'), value_type=int)}],
+             condition=IfCondition(LaunchConfiguration('use_ultrasonic')),
              output='screen'),
 
         # Prefers the libcamera built by tools/build_libcamera_pi.sh over the packaged one.

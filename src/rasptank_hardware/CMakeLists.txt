@@ -12,6 +12,7 @@ find_package(hardware_interface REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
+find_package(sensor_msgs REQUIRED)
 
 # lgpio is optional so the package builds anywhere; without it only mock mode works.
 find_path(LGPIO_INCLUDE_DIR lgpio.h)
@@ -32,11 +33,18 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 ament_target_dependencies(${PROJECT_NAME} PUBLIC
   hardware_interface pluginlib rclcpp rclcpp_lifecycle)
 
+add_executable(ultrasonic_node src/ultrasonic_node.cpp)
+target_include_directories(ultrasonic_node PRIVATE include)
+ament_target_dependencies(ultrasonic_node rclcpp sensor_msgs)
+
 if(LGPIO_INCLUDE_DIR AND LGPIO_LIBRARY)
   message(STATUS "rasptank_hardware: lgpio found, real GPIO enabled")
   target_compile_definitions(${PROJECT_NAME} PRIVATE RASPTANK_HAVE_LGPIO)
   target_include_directories(${PROJECT_NAME} PRIVATE ${LGPIO_INCLUDE_DIR})
   target_link_libraries(${PROJECT_NAME} PRIVATE ${LGPIO_LIBRARY})
+  target_compile_definitions(ultrasonic_node PRIVATE RASPTANK_HAVE_LGPIO)
+  target_include_directories(ultrasonic_node PRIVATE ${LGPIO_INCLUDE_DIR})
+  target_link_libraries(ultrasonic_node ${LGPIO_LIBRARY})
 else()
   message(WARNING "rasptank_hardware: lgpio NOT found, track motors work in mock mode only "
     "(sudo apt install liblgpio-dev)")
@@ -51,6 +59,7 @@ install(TARGETS ${PROJECT_NAME}
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
 )
+install(TARGETS ultrasonic_node DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
@@ -60,6 +69,8 @@ if(BUILD_TESTING)
   target_include_directories(test_mpu6050 PRIVATE include)
   ament_add_gtest(test_servo_start test/test_servo_start.cpp)
   target_include_directories(test_servo_start PRIVATE include)
+  ament_add_gtest(test_ultrasonic test/test_ultrasonic.cpp)
+  target_include_directories(test_ultrasonic PRIVATE include)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)

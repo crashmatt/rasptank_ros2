@@ -13,6 +13,7 @@
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_lifecycle</depend>
+  <depend>sensor_msgs</depend>
   <!-- Optional: liblgpio-dev (apt) enables real GPIO. Without it only mock mode works. -->
 
   <test_depend>ament_cmake_gtest</test_depend>

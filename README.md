@@ -67,6 +67,16 @@ rate and JPEG quality are in `config/camera.yaml`.
   e.g. `sudo ufw allow from <robot address> proto udp`.
 - The lens is not calibrated yet, so `/camera/camera_info` holds no calibration.
 
+## Ultrasonic rangefinder
+
+`/ultrasonic/range` (`sensor_msgs/Range`, 10 Hz, 0.02 to 4 m) from `ultrasonic_node`, started by
+`bringup.launch.py` (`use_ultrasonic:=false` turns it off). To see it in RViz, add a Range display.
+
+- `inf` means nothing in range. If the sensor doesn't answer at all, nothing is published and a
+  warning is logged, so code that relies on it must check the age of the last message.
+- Soft, thin or angled objects may not echo. Don't rely on it alone to avoid obstacles.
+- Mock hardware always reports 1 m. It is not simulated in Gazebo.
+
 ## PC setup (Ubuntu 24.04)
 
 Install ROS 2 Jazzy natively (desktop, for RViz and rqt):
@@ -161,7 +171,8 @@ The image is headless (no RViz). It runs as your user, so build output stays you
 ## On the robot (Pi 4)
 
 1. Flash **Ubuntu Server 24.04 64-bit** (Raspberry Pi Imager). A spare SD card keeps the old setup intact.
-2. Enable I2C (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`), then
+2. In `/boot/firmware/config.txt` enable I2C (`dtparam=i2c_arm=on`) and disable SPI (`dtparam=spi=off`;
+   it takes the ultrasonic sensor's echo pin), then
    `sudo apt install i2c-tools && sudo usermod -aG dialout,i2c,video $USER`, and log out and back in.
    `dialout` owns `/dev/gpiochip0`; installing `i2c-tools` creates the `i2c` group and gives it
    `/dev/i2c-1`. Check with `ls -l` if access is refused.
@@ -229,7 +240,7 @@ driving straight needs. If the robot jumps off at low speed, lower `min_duty` on
 
 1. ✅ Model, hardware plugins with mock mode, controllers, teleop
 2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (sensor driver checked on the robot, filters in mock and simulation only)
-3. Ultrasonic → `sensor_msgs/Range`; IR line sensor
+3. ✅ Ultrasonic → `sensor_msgs/Range`. Next, the IR line sensor
 4. ✅ Camera (`camera_ros`). Next, calibrate the lens, then vision nodes ported from `pi_robot/image_process`
 5. Odometry: ✅ `robot_localization` EKF with tracks + gyro. Next, add optical flow (from `pi_robot/tools/optical_flow.py`)
 6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
