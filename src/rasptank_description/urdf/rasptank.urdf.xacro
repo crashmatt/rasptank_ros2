@@ -158,6 +158,8 @@
   <xacro:track side="right" y_sign="-1"/>
 
   <!-- ===== arm ===== -->
+  <!-- Directions checked on the robot: positive is pan left, shoulder/wrist/camera up,
+       gripper open. -->
   <xacro:box_link name="shoulder_pan_link" mass="0.03" x="0.030" y="0.030" z="${pan_height}"
                   oz="${pan_height/2}" material="arm"/>
   <joint name="shoulder_pan_joint" type="revolute">
@@ -168,14 +170,15 @@
     <limit lower="${-63*d2r}" upper="${63*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>
 
-  <!-- Zero pose assumed: upper arm vertical, forearm horizontal forward. CHECK on robot. -->
+  <!-- Zero pose, judged by eye on the robot: upper arm leaning forward 45 deg above horizontal,
+       forearm at a right angle to it, so the gripper points forward and 45 deg down. -->
   <xacro:box_link name="upper_arm_link" mass="0.05" x="0.015" y="0.020" z="${upper_arm_length}"
                   oz="${upper_arm_length/2}" material="arm"/>
   <joint name="shoulder_lift_joint" type="revolute">
     <parent link="shoulder_pan_link"/>
     <child link="upper_arm_link"/>
-    <origin xyz="0 0 ${pan_height}"/>
-    <axis xyz="0 1 0"/>
+    <origin xyz="0 0 ${pan_height}" rpy="0 ${pi/4} 0"/>
+    <axis xyz="0 -1 0"/>
     <limit lower="${-63*d2r}" upper="${45*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>
 
@@ -185,7 +188,7 @@
     <parent link="upper_arm_link"/>
     <child link="forearm_link"/>
     <origin xyz="0 0 ${upper_arm_length}"/>
-    <axis xyz="0 1 0"/>
+    <axis xyz="0 -1 0"/>
     <limit lower="${-20*d2r}" upper="${45*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>
 
@@ -209,7 +212,7 @@
     <parent link="forearm_link"/>
     <child link="gripper_link"/>
     <origin xyz="${forearm_length} 0 0"/>
-    <axis xyz="0 0 1"/>
+    <axis xyz="0 0 -1"/>
     <limit lower="${-45*d2r}" upper="${45*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>
 
@@ -226,7 +229,7 @@
     <parent link="base_link"/>
     <child link="camera_tilt_link"/>
     <origin xyz="${camera_mount_x} 0 ${camera_mount_z}"/>
-    <axis xyz="0 1 0"/>
+    <axis xyz="0 -1 0"/>
     <limit lower="${-45*d2r}" upper="${45*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>
 

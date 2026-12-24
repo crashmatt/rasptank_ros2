@@ -183,7 +183,8 @@ All of these are estimates or carried over, and need checking on the robot:
 - [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
 - [ ] Track friction, per side: run `calibrate_tracks.py` (below) and copy in the values it prints.
 - [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
-- [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
+- [x] Arm and camera directions, and the arm's zero pose (by eye): checked on the robot.
+- [ ] Arm link lengths: compare the RViz model with the robot at 0°.
 - [x] IMU mounting: measured by tilting the robot. The chip faces backwards (x back, y right, z up), and
   `rpy` on `imu_joint` accounts for it. Repeat if the board is moved.
 - [ ] Accelerometer `accel_offset_*` and `accel_scale_*` in `rasptank.ros2_control.xacro`: the offsets are a
