@@ -47,7 +47,8 @@ Controllers:
 
 Gyro bias is learned only while the drive odometry is zero, and held while driving:
 
-- **Leave the robot still for about 10 s after launch**, so the bias settles before the first drive.
+- **Leave the robot still for about 20 s after launch**: up to 10 s until the IMU starts on the Pi, then
+  10 s for the bias to settle before the first drive.
 - While the tracks are stopped the published angular velocity is exactly 0, so turning the robot
   by hand is not seen, and is learned as bias. Let it settle again afterwards.
 

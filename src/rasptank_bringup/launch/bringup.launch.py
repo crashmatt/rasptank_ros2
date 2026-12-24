@@ -7,8 +7,9 @@ Drive:  ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamp
 Arm:    ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 """
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, RegisterEventHandler
 from launch.conditions import IfCondition, UnlessCondition
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import (
     AndSubstitution, Command, EnvironmentVariable, IfElseSubstitution, LaunchConfiguration,
     NotSubstitution, OrSubstitution, PathJoinSubstitution)
@@ -51,6 +52,20 @@ def generate_launch_description():
         value_type=str)
 
     imu_file = PathJoinSubstitution([bringup_pkg, 'config', 'imu.yaml'])
+
+    drive_spawner = Node(package='controller_manager', executable='spawner',
+        arguments=['diff_drive_controller', '--controller-manager', '/controller_manager',
+                   # With "=", or the spawner takes -p for an option of its own.
+                   ['--controller-ros-args=-r /diff_drive_controller/cmd_vel:=', IfElseSubstitution(
+                       heading_hold, '/diff_drive_controller/cmd_vel', '/cmd_vel')],
+                   ['--controller-ros-args=-p enable_odom_tf:=', IfElseSubstitution(use_ekf, 'false', 'true')]],
+        output='screen')
+    imu_spawner = Node(package='controller_manager', executable='spawner',
+        arguments=['imu_sensor_broadcaster', '--controller-manager', '/controller_manager',
+                   '--controller-ros-args',
+                   '-r /imu_sensor_broadcaster/imu:=/imu/data_raw'],
+        condition=IfCondition(use_imu),
+        output='screen')
 
     return LaunchDescription([
         DeclareLaunchArgument('use_mock_hardware', default_value='false',
@@ -97,21 +112,12 @@ def generate_launch_description():
                          ('imu', '/imu/data')],
              condition=IfCondition(heading_hold),
              output='screen'),
-        Node(package='controller_manager', executable='spawner',
-             arguments=['diff_drive_controller', '--controller-manager', '/controller_manager',
-                        # With "=", or the spawner takes -p for an option of its own.
-                        ['--controller-ros-args=-r /diff_drive_controller/cmd_vel:=', IfElseSubstitution(
-                            heading_hold, '/diff_drive_controller/cmd_vel', '/cmd_vel')],
-                        ['--controller-ros-args=-p enable_odom_tf:=', IfElseSubstitution(use_ekf, 'false', 'true')]],
-             output='screen'),
+        drive_spawner,
 
         # IMU: raw data -> gyro bias removed (learned while the tracks are stopped) -> roll/pitch.
-        Node(package='controller_manager', executable='spawner',
-             arguments=['imu_sensor_broadcaster', '--controller-manager', '/controller_manager',
-                        '--controller-ros-args',
-                        '-r /imu_sensor_broadcaster/imu:=/imu/data_raw'],
-             condition=IfCondition(use_imu),
-             output='screen'),
+        # Only once the drive controller runs: until the bias remover hears that the tracks are
+        # stopped, it passes the gyro bias on, and the EKF would take that for a real turn.
+        RegisterEventHandler(OnProcessExit(target_action=drive_spawner, on_exit=[imu_spawner])),
         Node(package='imu_processors', executable='imu_bias_remover_node',
              name='imu_bias_remover', parameters=[imu_file],
              remappings=[('imu', '/imu/data_raw'),
