@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IMU and position - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html" aria-current="page">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="imu-and-position">IMU and position</h1>
+<p>How the motion sensor is mounted, configured and filtered, and how the robot estimates its position.</p>
+<h2 id="the-sensor">The sensor</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chip</td>
+<td>MPU6050 at <code>0x68</code>: 3-axis accelerometer and gyro, no compass</td>
+</tr>
+<tr>
+<td>Accelerometer range</td>
+<td>±4 g</td>
+</tr>
+<tr>
+<td>Gyro range</td>
+<td>±500° per second</td>
+</tr>
+<tr>
+<td>Low-pass filter</td>
+<td>20 Hz, below half the reading rate so track vibration doesn't disturb the readings</td>
+</tr>
+<tr>
+<td>Reading rate</td>
+<td>50 Hz</td>
+</tr>
+</tbody>
+</table></div>
+<p>The driver checks the chip at start-up and never replaces missing data with made-up values. After five failed
+reads in a row (0.1 s), it reports an error.</p>
+<h2 id="mounting">Mounting</h2>
+<p><strong>The chip faces backwards, and its board is slightly tilted.</strong> Its own axes are x backwards, y to the right and z up.
+The <code>imu_joint</code> in the robot model corrects for this:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Angle</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Yaw</td>
+<td>180°</td>
+</tr>
+<tr>
+<td>Pitch</td>
+<td>-4.0°</td>
+</tr>
+<tr>
+<td>Roll</td>
+<td>-1.4°</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>/imu/data_raw</code> keeps the chip's own axes. Other programs use the <code>imu_link</code> frame to convert them.</p>
+<p>This was measured on the robot by lifting the nose, lifting the left side and turning it left. <strong>Measure it again if the
+board is ever moved.</strong> A quick check: turning the robot left must give a positive rate about z.</p>
+<h2 id="accelerometer-calibration">Accelerometer calibration</h2>
+<p><code>corrected = (measured - offset) × scale</code></p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Axis (chip)</th>
+<th>Offset, m/s²</th>
+<th>Scale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x</td>
+<td>0.42</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>y</td>
+<td>-0.12</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>z</td>
+<td>0.32</td>
+<td>1.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>The offsets are a first estimate from three poses, and the scales are not measured. With them, the robot at rest
+reads -0.03, -0.01 and 9.79 m/s² in its own axes. The ideal is 0, 0 and 9.81. The README has the full procedure.</p>
+<h2 id="gyro-bias">Gyro bias</h2>
+<p>A gyro reads a small rotation even at rest: up to 3.6° per second on this one. The bias remover learns this
+<strong>only while the tracks are stopped</strong>, and holds it while driving. This way, slow real turns are not mistaken for bias.</p>
+<ul>
+<li>Keep the robot still for about 20 seconds after start-up.</li>
+<li>Turning the robot by hand while the tracks are stopped is not seen as a turn, and upsets the bias for about
+  10 seconds.</li>
+</ul>
+<p>The IMU starts only after the drive controller. Before this was fixed, the bias was counted as a real turn at
+start-up, and the heading could be 2 to 5° off from the beginning.</p>
+<h2 id="processing-chain">Processing chain</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Topic</th>
+<th>Program</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read the chip</td>
+<td><code>/imu/data_raw</code></td>
+<td><code>Mpu6050Sensor</code> and <code>imu_sensor_broadcaster</code></td>
+</tr>
+<tr>
+<td>Remove the gyro bias</td>
+<td><code>/imu/data_unbiased</code></td>
+<td><code>imu_processors</code></td>
+</tr>
+<tr>
+<td>Add roll and pitch</td>
+<td><code>/imu/data</code></td>
+<td><code>imu_filter_madgwick</code></td>
+</tr>
+<tr>
+<td>Combine with the tracks</td>
+<td><code>/odometry/filtered</code></td>
+<td><code>robot_localization</code> (EKF)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Only the driver is our own code. The rest are standard ROS packages.</p>
+<h2 id="position-estimate">Position estimate</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>What is used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tracks</td>
+<td>Forward speed, and no sideways movement</td>
+</tr>
+<tr>
+<td>Gyro</td>
+<td>Turn rate</td>
+</tr>
+</tbody>
+</table></div>
+<p>The tracks' own turn rate is only a fallback for when the IMU stops.</p>
+<p><strong>Use <code>/odometry/filtered</code>.</strong> <code>/diff_drive_controller/odom</code> adds up motor commands, including heading corrections, so
+its heading is wrong.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>End of the simulated test drive</th>
+<th>Position error</th>
+<th>Heading error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tracks only</td>
+<td>568 mm</td>
+<td>87°</td>
+</tr>
+<tr>
+<td>Tracks and gyro</td>
+<td>23 mm</td>
+<td>under 0.5°</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Distance comes from motor commands.</strong> A blocked or spinning track goes unnoticed.</li>
+<li><strong>Heading drifts slowly</strong>, because there is no compass.</li>
+<li>Optical flow from the camera is planned to measure real movement.</li>
+</ul>
+<h2 id="where-it-is-set">Where it is set</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ranges, filter, accelerometer offsets</td>
+<td><code>src/rasptank_description/urdf/rasptank.ros2_control.xacro</code></td>
+</tr>
+<tr>
+<td>Mounting angles</td>
+<td><code>imu_joint</code> in <code>src/rasptank_description/urdf/rasptank.urdf.xacro</code></td>
+</tr>
+<tr>
+<td>Bias remover and roll/pitch filter</td>
+<td><code>src/rasptank_bringup/config/imu.yaml</code></td>
+</tr>
+<tr>
+<td>Position filter</td>
+<td><code>src/rasptank_bringup/config/ekf.yaml</code></td>
+</tr>
+<tr>
+<td>Driver</td>
+<td><code>src/rasptank_hardware/src/mpu6050.cpp</code>, <code>mpu6050_sensor.cpp</code></td>
+</tr>
+</tbody>
+</table></div>
+</main>
+</div>
+</body>
+</html>

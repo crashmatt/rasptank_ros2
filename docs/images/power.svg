@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 320" width="780" height="320" font-family="DejaVu Sans, Arial, sans-serif" role="img">
+<title>Power paths: the battery is always connected to the motor driver, and with the switch off the 5 V supply feeds it through a diode</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#456"/></marker></defs>
+<rect width="780" height="320" fill="#fff"/>
+<rect x="20" y="40" width="140" height="60" rx="6" fill="#e8f5ea" stroke="#456" stroke-width="1.5"/>
+<text x="90.0" y="68" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Battery</text>
+<text x="90.0" y="84" text-anchor="middle" font-size="12" fill="#345">2S, up to 8.4 V</text>
+<rect x="20" y="230" width="140" height="60" rx="6" fill="#e8f5ea" stroke="#456" stroke-width="1.5"/>
+<text x="90.0" y="258" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">5 V supply</text>
+<text x="90.0" y="274" text-anchor="middle" font-size="12" fill="#345">USB-C on the Pi</text>
+<rect x="240" y="130" width="120" height="60" rx="6" fill="#fff" stroke="#456" stroke-width="1.5"/>
+<text x="300.0" y="158" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Switch</text>
+<text x="300.0" y="174" text-anchor="middle" font-size="12" fill="#345">ON / OFF</text>
+<rect x="600" y="40" width="160" height="60" rx="6" fill="#fdf1e0" stroke="#456" stroke-width="1.5"/>
+<text x="680.0" y="68" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Motor driver</text>
+<text x="680.0" y="84" text-anchor="middle" font-size="12" fill="#345">L298P, 2 tracks</text>
+<rect x="430" y="130" width="130" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="495.0" y="158" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Regulator</text>
+<text x="495.0" y="174" text-anchor="middle" font-size="12" fill="#345">5 V, 5 A</text>
+<rect x="600" y="230" width="160" height="70" rx="6" fill="#fdf1e0" stroke="#456" stroke-width="1.5"/>
+<text x="680.0" y="255" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">5 V</text>
+<text x="680.0" y="271" text-anchor="middle" font-size="12" fill="#345">Pi, servos, LEDs,</text>
+<text x="680.0" y="287" text-anchor="middle" font-size="12" fill="#345">motor driver logic</text>
+<polyline points="160,70 598,70" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<text x="390" y="60" text-anchor="middle" font-size="13" fill="#a33" font-weight="bold">always connected</text>
+<polyline points="300,70 300,128" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="360,160 428,160" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<text x="393" y="150" text-anchor="middle" font-size="12" fill="#345">ON</text>
+<polyline points="560,160 680,160 680,228" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="160,260 598,260" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="270,260 270,192" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<text x="280" y="218" text-anchor="start" font-size="12" fill="#345">OFF: 5 V to the</text>
+<text x="280" y="234" text-anchor="start" font-size="12" fill="#345">motor driver (diode)</text>
+</svg>

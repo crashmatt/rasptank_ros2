@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 475" width="780" height="475" font-family="DejaVu Sans, Arial, sans-serif" role="img">
+<title>Data flow between the programs, from commands to motors and from the IMU to the position estimate</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#456"/></marker></defs>
+<rect width="780" height="475" fill="#fff"/>
+<text x="80" y="22" text-anchor="middle" font-size="13" fill="#345" font-weight="bold">PC or program</text>
+<text x="385" y="22" text-anchor="middle" font-size="13" fill="#345" font-weight="bold">Robot</text>
+<rect x="20" y="40" width="130" height="60" rx="6" fill="#e8f5ea" stroke="#456" stroke-width="1.5"/>
+<text x="85.0" y="68" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Drive command</text>
+<text x="85.0" y="84" text-anchor="middle" font-size="12" fill="#345">/cmd_vel</text>
+<rect x="200" y="40" width="140" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="270.0" y="68" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">heading_hold</text>
+<text x="270.0" y="84" text-anchor="middle" font-size="12" fill="#345">gyro correction</text>
+<rect x="390" y="40" width="160" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="470.0" y="68" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Drive controller</text>
+<text x="470.0" y="84" text-anchor="middle" font-size="12" fill="#345">speed limits</text>
+<rect x="610" y="40" width="150" height="60" rx="6" fill="#fdf1e0" stroke="#456" stroke-width="1.5"/>
+<text x="685.0" y="68" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Track driver</text>
+<text x="685.0" y="84" text-anchor="middle" font-size="12" fill="#345">motors</text>
+<polyline points="150,70 198,70" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="340,70 388,70" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="550,70 608,70" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="140" width="130" height="60" rx="6" fill="#e8f5ea" stroke="#456" stroke-width="1.5"/>
+<text x="85.0" y="168" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Arm command</text>
+<text x="85.0" y="184" text-anchor="middle" font-size="12" fill="#345">actions</text>
+<rect x="390" y="140" width="160" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="470.0" y="168" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Arm controllers</text>
+<text x="470.0" y="184" text-anchor="middle" font-size="12" fill="#345">arm, gripper, camera</text>
+<rect x="610" y="140" width="150" height="60" rx="6" fill="#fdf1e0" stroke="#456" stroke-width="1.5"/>
+<text x="685.0" y="168" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Servo driver</text>
+<text x="685.0" y="184" text-anchor="middle" font-size="12" fill="#345">5 servos</text>
+<polyline points="150,170 388,170" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="550,170 608,170" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="250" width="150" height="60" rx="6" fill="#fdf1e0" stroke="#456" stroke-width="1.5"/>
+<text x="685.0" y="278" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">IMU driver</text>
+<text x="685.0" y="294" text-anchor="middle" font-size="12" fill="#345">MPU6050</text>
+<rect x="390" y="250" width="160" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="470.0" y="278" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Bias remover</text>
+<text x="470.0" y="294" text-anchor="middle" font-size="12" fill="#345">learns when stopped</text>
+<rect x="200" y="250" width="140" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="270.0" y="278" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Roll/pitch filter</text>
+<text x="270.0" y="294" text-anchor="middle" font-size="12" fill="#345">/imu/data</text>
+<polyline points="610,280 552,280" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="390,280 342,280" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="270,250 270,102" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<text x="278" y="220" text-anchor="start" font-size="12" fill="#345">turn rate</text>
+<polyline points="470,100 470,120 580,120 580,225 470,225 470,248" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<text x="573" y="218" text-anchor="end" font-size="12" fill="#345">odom</text>
+<rect x="200" y="360" width="140" height="60" rx="6" fill="#eef3f8" stroke="#456" stroke-width="1.5"/>
+<text x="270.0" y="388" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Position filter</text>
+<text x="270.0" y="404" text-anchor="middle" font-size="12" fill="#345">EKF</text>
+<rect x="20" y="360" width="130" height="60" rx="6" fill="#e8f5ea" stroke="#456" stroke-width="1.5"/>
+<text x="85.0" y="380" text-anchor="middle" font-size="14" font-weight="bold" fill="#123">Position</text>
+<text x="85.0" y="396" text-anchor="middle" font-size="12" fill="#345">/odometry/</text>
+<text x="85.0" y="412" text-anchor="middle" font-size="12" fill="#345">filtered</text>
+<polyline points="270,310 270,358" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="200,390 152,390" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="580,225 580,390 342,390" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<text x="460" y="382" text-anchor="middle" font-size="12" fill="#345">odom: track speed</text>
+<text x="20" y="455" text-anchor="start" font-size="12" fill="#345">Orange: our hardware drivers. Running as separate programs: camera, distance sensor, display, LEDs.</text>
+</svg>

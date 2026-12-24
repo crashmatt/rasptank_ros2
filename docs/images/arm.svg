@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 385" width="600" height="385" font-family="DejaVu Sans, Arial, sans-serif" role="img">
+<title>Side view of the arm at the middle position: upper arm 45 degrees up, gripper 45 degrees down</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#456"/></marker></defs>
+<rect width="600" height="385" fill="#fff"/>
+<rect x="130" y="230" width="280" height="50" rx="8" fill="#dde3ea" stroke="#456" stroke-width="1.5"/>
+<rect x="120" y="275" width="300" height="45" rx="22" fill="#59636e"/>
+<rect x="310" y="190" width="40" height="42" fill="#fdf1e0" stroke="#456"/>
+<polyline points="330,190 415,105 490,180" fill="none" stroke="#2c6cb0" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="330" cy="190" r="9" fill="#fff" stroke="#123" stroke-width="2"/>
+<circle cx="415" cy="105" r="9" fill="#fff" stroke="#123" stroke-width="2"/>
+<polyline points="330,190 425,190" fill="none" stroke="#456" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="392" y="178" text-anchor="middle" font-size="13" fill="#345">45°</text>
+<text x="414.8528137423857" y="85.14718625761431" text-anchor="middle" font-size="14" fill="#345" font-weight="bold">Wrist</text>
+<text x="436.8528137423857" y="107.14718625761431" text-anchor="start" font-size="12" fill="#345">right angle</text>
+<text x="312" y="182" text-anchor="end" font-size="14" fill="#345" font-weight="bold">Shoulder</text>
+<text x="302" y="220" text-anchor="end" font-size="14" fill="#345" font-weight="bold">Base rotation</text>
+<text x="503.8061325481598" y="186.10050506338834" text-anchor="start" font-size="14" fill="#345" font-weight="bold">Gripper</text>
+<polyline points="120,345 430,345" fill="none" stroke="#456" stroke-width="2" marker-end="url(#a)"/>
+<text x="275" y="366" text-anchor="middle" font-size="13" fill="#345">front of the robot</text>
+</svg>

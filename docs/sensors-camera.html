@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera, distance and line sensors - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html" aria-current="page">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="camera-distance-and-line-sensors">Camera, distance and line sensors</h1>
+<p>Settings and background of the camera, the ultrasonic distance sensor and the infrared line sensor.</p>
+<h2 id="camera">Camera</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sensor</td>
+<td>OV5647, on the Pi's camera connector</td>
+<td></td>
+</tr>
+<tr>
+<td>Picture</td>
+<td>640 x 480, 15 per second</td>
+<td>About 5 Mbit/s when compressed</td>
+</tr>
+<tr>
+<td>JPEG quality</td>
+<td>70</td>
+<td></td>
+</tr>
+<tr>
+<td>White balance</td>
+<td>Indoor (<code>AwbMode: 4</code>)</td>
+<td>"Auto" made white walls blue in warm room light</td>
+</tr>
+<tr>
+<td>Exposure</td>
+<td>Automatic, limited by the frame time</td>
+<td>10 pictures per second would be about 25% brighter, but blurs more</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Over Wi-Fi, use <code>/camera/image_raw/compressed</code>.</strong> Uncompressed video at this size and rate needs well over
+  100 Mbit/s.</li>
+<li>For daylight outdoors, use <code>AwbMode: 5</code>.</li>
+<li>The lens is not calibrated, so the picture can't be used for measuring yet.</li>
+<li>At the arm's middle position, the gripper hangs into the picture.</li>
+</ul>
+<p><strong>The packaged camera library doesn't work on this Pi.</strong> Part of it runs in a separate helper process, which crashes
+before the first picture. <code>tools/build_libcamera_pi.sh</code> builds the library on the Pi, in <code>~/libcamera_rpi</code>, where the
+helper isn't needed. Run it again if a system update changes the version of <code>ros-jazzy-libcamera</code>.</p>
+<p>Settings: <code>src/rasptank_bringup/config/camera.yaml</code>.</p>
+<h2 id="ultrasonic-distance-sensor">Ultrasonic distance sensor</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pins</td>
+<td>Trigger GPIO 11, echo GPIO 8</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>0.02 to 4 m</td>
+</tr>
+<tr>
+<td>Rate</td>
+<td>10 per second. The limit is 16, or it could hear the previous echo</td>
+</tr>
+<tr>
+<td>Angle</td>
+<td>About 15° wide (typical value, not measured)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The sensor sends a sound pulse and holds its echo pin high until the sound returns:</p>
+<pre><code>distance = echo time × 343 m/s ÷ 2
+</code></pre>
+<p>The time comes from the kernel, so a busy processor doesn't affect it. By eye, it matched at 3 m and 30 cm.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Published</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Object in range</td>
+<td>Distance in metres</td>
+</tr>
+<tr>
+<td>Nothing in range</td>
+<td><code>inf</code></td>
+</tr>
+<tr>
+<td>Closer than 2 cm</td>
+<td><code>-inf</code></td>
+</tr>
+<tr>
+<td>Sensor doesn't answer</td>
+<td>Nothing, and a warning in the log</td>
+</tr>
+</tbody>
+</table></div>
+<p>So a program that relies on it must also check how old the last message is. Soft, thin or angled objects may not
+return an echo. The distance is measured from the sensor, not from the front of the robot.</p>
+<p>Program: <code>src/rasptank_hardware/src/ultrasonic_node.cpp</code>. It runs as a service from power-up. See
+<a href="pi-setup.html">Raspberry Pi setup</a>.</p>
+<h2 id="line-sensor">Line sensor</h2>
+<p>Three infrared sensors under the front that tell a dark line from a light floor. <strong>Not tested, and not used by the
+software yet.</strong></p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Sensor</th>
+<th>GPIO (from Adeept's code)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Left</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Middle</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Right</td>
+<td>19</td>
+</tr>
+</tbody>
+</table></div>
+<p>Still to find out: whether these pins are right, and whether a dark line reads as high or low.</p>
+</main>
+</div>
+</body>
+</html>

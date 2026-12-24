@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation and reference - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html" aria-current="page">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="rasptank_ros2">rasptank_ros2</h1>
+<p>ROS 2 (Jazzy) software for the <strong>Adeept RaspTank Pro</strong> (tracked base, 3-DOF arm with gripper,
+camera tilt, MPU6050, ultrasonic, IR line sensor, WS2812 LEDs, OLED).</p>
+<ul>
+<li><strong>To use the robot:</strong> <a href="user-guide.html">user guide</a></li>
+<li><strong>Wiring, servos, IMU, drivers and other background:</strong> guides in <a href=".">docs</a>. Start with <a href="hardware.html">hardware</a>, or
+  open <code>docs/index.html</code> in a browser. After changing a guide, run <code>docs/build.py</code>.</li>
+</ul>
+<p>This file covers installation, calibration and the main functions.</p>
+<p>This replaces both the vendor code and the earlier custom ZMQ framework:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>../Adeept_RaspTankPro</code></td>
+<td>Vendor code (fork of <code>adeept/Adeept_RaspTankPro</code>). Reference for pins and hardware.</td>
+</tr>
+<tr>
+<td><code>../pi_robot</code></td>
+<td>Previous custom framework (ZMQ, Qt). Reference for calibration, AHRS, optical flow, vision.</td>
+</tr>
+<tr>
+<td><code>rasptank_ros2</code> (this)</td>
+<td>ROS 2 workspace.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Open <code>rasptank_ros2.code-workspace</code> in VS Code to get all three side by side.</p>
+<h2 id="packages">Packages</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rasptank_description</code></td>
+<td>URDF/xacro model, <code>ros2_control</code> hardware description, RViz configs, <code>display.launch.py</code></td>
+</tr>
+<tr>
+<td><code>rasptank_hardware</code></td>
+<td>C++ <code>ros2_control</code> plugins: <code>TrackDriveSystem</code> (L298 via lgpio), <code>Pca9685ServoSystem</code> (PCA9685 via i2c-dev) and <code>Mpu6050Sensor</code> (MPU6050 via i2c-dev). All have a mock mode.</td>
+</tr>
+<tr>
+<td><code>rasptank_control</code></td>
+<td><code>heading_hold</code>: corrects veering and under-turning with the IMU</td>
+</tr>
+<tr>
+<td><code>rasptank_sim</code></td>
+<td>Gazebo simulation: <code>sim.launch.py</code>, a test arena and an automatic check. PC only.</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup</code></td>
+<td><code>bringup.launch.py</code>, <code>config/controllers.yaml</code> and <code>config/imu.yaml</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Controllers:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Controller</th>
+<th>Joints</th>
+<th>Interface</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>diff_drive_controller</code></td>
+<td><code>left_track_joint</code>, <code>right_track_joint</code></td>
+<td><code>/cmd_vel</code> (<code>geometry_msgs/TwistStamped</code>) → <code>/diff_drive_controller/odom</code> (tracks only)</td>
+</tr>
+<tr>
+<td><code>arm_controller</code></td>
+<td><code>shoulder_pan_joint</code>, <code>shoulder_lift_joint</code>, <code>wrist_flex_joint</code></td>
+<td><code>FollowJointTrajectory</code> action</td>
+</tr>
+<tr>
+<td><code>gripper_controller</code></td>
+<td><code>gripper_joint</code></td>
+<td><code>FollowJointTrajectory</code> action</td>
+</tr>
+<tr>
+<td><code>camera_tilt_controller</code></td>
+<td><code>camera_tilt_joint</code></td>
+<td><code>FollowJointTrajectory</code> action</td>
+</tr>
+<tr>
+<td><code>joint_state_broadcaster</code></td>
+<td>all</td>
+<td><code>/joint_states</code></td>
+</tr>
+<tr>
+<td><code>imu_sensor_broadcaster</code></td>
+<td><code>imu</code> sensor</td>
+<td><code>/imu/data_raw</code> (<code>sensor_msgs/Imu</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="imu">IMU</h2>
+<p><code>bringup.launch.py</code> starts the whole chain. Only the driver is ours; the rest are standard packages.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>From</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/imu/data_raw</code></td>
+<td><code>Mpu6050Sensor</code> + <code>imu_sensor_broadcaster</code></td>
+<td>Accelerometer and gyro as measured</td>
+</tr>
+<tr>
+<td><code>/imu/data_unbiased</code></td>
+<td><code>imu_processors</code> bias remover</td>
+<td>Gyro bias removed</td>
+</tr>
+<tr>
+<td><code>/imu/gyro_bias</code></td>
+<td><code>imu_processors</code> bias remover</td>
+<td>Current bias estimate</td>
+</tr>
+<tr>
+<td><code>/imu/data</code></td>
+<td><code>imu_filter_madgwick</code></td>
+<td>Roll and pitch added. Yaw drifts (no magnetometer)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Gyro bias is learned only while the drive odometry is zero, and held while driving:</p>
+<ul>
+<li><strong>Leave the robot still for about 20 s after launch</strong>: up to 10 s until the IMU starts on the Pi, then
+  10 s for the bias to settle before the first drive.</li>
+<li>While the tracks are stopped the published angular velocity is exactly 0, so turning the robot
+  by hand is not seen, and is learned as bias. Let it settle again afterwards.</li>
+</ul>
+<p>If the MPU6050 doesn't respond at startup, the whole control node stops with an error, tracks and arm
+included. Use <code>use_imu:=false</code> to run without it.</p>
+<h2 id="camera">Camera</h2>
+<p><code>bringup.launch.py</code> starts the Pi camera on real hardware (<code>use_camera:=false</code> turns it off). Size, frame
+rate and JPEG quality are in <code>config/camera.yaml</code>.</p>
+<ul>
+<li><strong>Over Wi-Fi, use <code>/camera/image_raw/compressed</code>.</strong> <code>/camera/image_raw</code> is only practical on the Pi.</li>
+<li>The Pi needs its own build of libcamera (step 4 below). Without it the camera is found but sends no images.</li>
+<li>White balance is set for indoor light. See <code>AwbMode</code> in the same file for daylight.</li>
+<li>If no images reach the PC, check its firewall: <code>ufw</code> blocks ROS traffic from the robot unless allowed,
+  e.g. <code>sudo ufw allow from &lt;robot address&gt; proto udp</code>.</li>
+<li>The lens is not calibrated yet, so <code>/camera/camera_info</code> holds no calibration.</li>
+</ul>
+<h2 id="ultrasonic-rangefinder">Ultrasonic rangefinder</h2>
+<p><code>/ultrasonic/range</code> (<code>sensor_msgs/Range</code>, 10 Hz, 0.02 to 4 m) from <code>ultrasonic_node</code>, started by
+<code>bringup.launch.py</code> (<code>use_ultrasonic:=false</code> turns it off). To see it in RViz, add a Range display.</p>
+<ul>
+<li><code>inf</code> means nothing in range. If the sensor doesn't answer at all, nothing is published and a
+  warning is logged, so code that relies on it must check the age of the last message.</li>
+<li>Soft, thin or angled objects may not echo. Don't rely on it alone to avoid obstacles.</li>
+<li>Mock hardware always reports 1 m. It is not simulated in Gazebo.</li>
+<li><code>tools/install_services.sh</code> makes it start at power-up on the Pi. <code>bringup.launch.py</code> then uses that
+  one instead of starting its own, also with mock hardware.</li>
+</ul>
+<h2 id="status-display">Status display</h2>
+<p><code>status_display.py</code> shows the robot's address, Wi-Fi signal, whether the robot software is running, the
+ultrasonic distance and warnings (low supply voltage, hot processor) on the 128x64 display. It runs as a
+service from power-up, separate from <code>bringup.launch.py</code>: install it on the Pi with
+<code>tools/install_services.sh</code>. After changing <code>ROS_DOMAIN_ID</code>, run that again.</p>
+<p>It shares the I2C bus with the IMU and servos, so it comes last: it sends only what changed, in small
+pieces with pauses between them.</p>
+<h2 id="status-leds">Status LEDs</h2>
+<p><code>status_leds.py</code> shows the robot's state on the six LEDs. It is installed as a service together with the
+display.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>LEDs</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dim blue</td>
+<td>Robot software not running</td>
+</tr>
+<tr>
+<td>Dim green</td>
+<td>Robot software running</td>
+</tr>
+<tr>
+<td>Blinking amber on one side</td>
+<td>Turning to that side</td>
+</tr>
+<tr>
+<td>Blinking red</td>
+<td>Low supply voltage or hot processor</td>
+</tr>
+</tbody>
+</table></div>
+<p>Programs on the robot can set a side's colour by publishing <code>std_msgs/ColorRGBA</code> on <code>/leds/left</code> or
+<code>/leds/right</code> at least twice a second. Colours sent from other computers are ignored.</p>
+<h2 id="pc-setup-ubuntu-2404">PC setup (Ubuntu 24.04)</h2>
+<p>Install ROS 2 Jazzy natively (desktop, for RViz and rqt):</p>
+<pre><code class="language-bash">sudo apt install software-properties-common curl
+sudo add-apt-repository universe
+sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+  -o /usr/share/keyrings/ros-archive-keyring.gpg
+echo &quot;deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
+  http://packages.ros.org/ros2/ubuntu $(. /etc/os-release &amp;&amp; echo $UBUNTU_CODENAME) main&quot; \
+  | sudo tee /etc/apt/sources.list.d/ros2.list
+sudo apt update
+sudo apt install ros-jazzy-desktop python3-colcon-common-extensions python3-rosdep liblgpio-dev
+sudo rosdep init &amp;&amp; rosdep update
+</code></pre>
+<p>(Check the <a href="https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html">official install guide</a>
+if any step has changed.)</p>
+<p>Build:</p>
+<pre><code class="language-bash">cd rasptank_ros2
+source /opt/ros/jazzy/setup.bash
+rosdep install --from-paths src --ignore-src -y
+colcon build --symlink-install
+source install/setup.bash
+</code></pre>
+<h2 id="run-without-hardware-mock">Run without hardware (mock)</h2>
+<pre><code class="language-bash">ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true
+</code></pre>
+<p>In other terminals (each <code>source install/setup.bash</code>):</p>
+<pre><code class="language-bash"># drive (i/j/k/l keys)
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
+# arm, gripper and camera tilt sliders
+ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
+</code></pre>
+<p>Just the model with joint sliders: <code>ros2 launch rasptank_description display.launch.py</code>.</p>
+<h2 id="heading-hold">Heading hold</h2>
+<p><code>/cmd_vel</code> goes through the <code>heading_hold</code> node, which compares the commanded turn rate with the gyro
+and corrects the difference. So the robot drives straight and turns by the commanded amount despite
+uneven or slipping tracks. Tune the tracks first (<code>calibrate_tracks.py</code>); this handles what is left.</p>
+<ul>
+<li>Settings: <code>rasptank_bringup/config/heading_hold.yaml</code>. Turn it off with <code>heading_hold:=false</code>.</li>
+<li>It holds the heading while driving, not while stopped, and starts afresh after each stop.</li>
+<li>Without fresh IMU data commands pass through uncorrected, with a warning.</li>
+<li>It is off with mock hardware, whose IMU does not follow the motion.</li>
+</ul>
+<h2 id="odometry">Odometry</h2>
+<p>Use <code>/odometry/filtered</code>, or the TF <code>odom → base_footprint</code>. They come from a <code>robot_localization</code> EKF
+(<code>rasptank_bringup/config/ekf.yaml</code>) that takes speed from the tracks and turn rate from the gyro.</p>
+<ul>
+<li><code>/diff_drive_controller/odom</code> only adds up the motor commands, heading corrections included, so its
+  heading is wrong. It is an input to the EKF, not something to navigate by.</li>
+<li>Distance still comes from commanded speed: a slipping or blocked track goes unnoticed. Optical flow
+  (roadmap step 5) should fix that. Heading drifts slowly, as there is no compass.</li>
+<li>With mock hardware or <code>use_imu:=false</code> there is no EKF, and the drive controller publishes the TF.</li>
+</ul>
+<h2 id="simulate-in-gazebo">Simulate in Gazebo</h2>
+<pre><code class="language-bash">ros2 launch rasptank_sim sim.launch.py
+# in another terminal
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -p use_sim_time:=true
+</code></pre>
+<p>Same controllers, config and IMU chain as the robot, with skidding tracks and separate stiction on
+each side. See <a href="testing.html">TESTING.md</a>.</p>
+<h2 id="docker-clean-build-and-tests-no-ros-install-needed">Docker (clean build and tests, no ROS install needed)</h2>
+<pre><code class="language-bash">docker/run.sh colcon build --symlink-install
+docker/run.sh bash -c &quot;colcon test &amp;&amp; colcon test-result --verbose&quot;
+SIM=1 docker/run.sh bash  # same, with Gazebo (headless)
+docker/run.sh bash      # shell with the workspace sourced
+</code></pre>
+<p>The image is headless (no RViz). It runs as your user, so build output stays yours.</p>
+<h2 id="on-the-robot-pi-4">On the robot (Pi 4)</h2>
+<ol>
+<li>Flash <strong>Ubuntu Server 24.04 64-bit</strong> (Raspberry Pi Imager). A spare SD card keeps the old setup intact.</li>
+<li>In <code>/boot/firmware/config.txt</code> enable I2C (<code>dtparam=i2c_arm=on</code>) and disable SPI (<code>dtparam=spi=off</code>;
+   it takes the ultrasonic sensor's echo pin), then
+   <code>sudo apt install i2c-tools &amp;&amp; sudo usermod -aG dialout,i2c,video $USER</code>, and log out and back in.
+   <code>dialout</code> owns <code>/dev/gpiochip0</code>; installing <code>i2c-tools</code> creates the <code>i2c</code> group and gives it
+   <code>/dev/i2c-1</code>. Check with <code>ls -l</code> if access is refused.</li>
+<li>Add the ROS apt source as in "PC setup", but install <code>ros-jazzy-ros-base</code> (no desktop needed) with
+   <code>build-essential python3-colcon-common-extensions python3-rosdep liblgpio-dev git</code>, and run
+   <code>sudo rosdep init &amp;&amp; rosdep update</code>. Then get and build the code, without the simulation and the
+   PC-only GUI tools:</li>
+</ol>
+<p><code>bash
+   git clone https://github.com/crashmatt/rasptank_ros2.git &amp;&amp; cd rasptank_ros2
+   source /opt/ros/jazzy/setup.bash
+   rosdep install --from-paths src/rasptank_{hardware,control,description,bringup} --ignore-src -y \
+     --skip-keys "rviz2 joint_state_publisher_gui rqt_joint_trajectory_controller"
+   colcon build --symlink-install --packages-skip rasptank_sim
+   source install/setup.bash</code>
+4. Build libcamera for the camera, about 10 minutes: <code>tools/build_libcamera_pi.sh</code>.
+5. Optional, start the status display, LEDs and ultrasonic sensor at power-up: <code>tools/install_services.sh</code>.
+6. Run: <code>ros2 launch rasptank_bringup bringup.launch.py rviz:=false</code>.
+   RViz and teleop run on the PC. Both machines need the same <code>ROS_DOMAIN_ID</code> and the same network.
+   If discovery over Wi-Fi is unreliable, use a discovery server or <code>rmw_zenoh</code>.</p>
+<p>⚠️ <strong>First run on real hardware: put the robot on a stand, tracks off the ground.</strong>
+On start-up the servos jump to mid-travel one by one, half a second apart: camera, gripper, wrist,
+base rotation, shoulder. There's no feedback, so the
+software can't know where the arm was.</p>
+<h2 id="calibration-todo">Calibration TODO</h2>
+<p>All of these are estimates or carried over, and need checking on the robot:</p>
+<ul>
+<li>[ ] <code>sprocket_radius</code>, <code>track_separation</code> and the other dimensions in <code>rasptank.urdf.xacro</code>.
+  Keep <code>wheel_radius</code>/<code>wheel_separation</code> in <code>controllers.yaml</code> in step.</li>
+<li>[ ] <code>max_wheel_velocity</code>: run at full duty, <code>(distance / time) / sprocket_radius</code>.</li>
+<li>[ ] Track friction, per side: run <code>calibrate_tracks.py</code> (below) and copy in the values it prints.</li>
+<li>[ ] Track sides and directions: not known yet. Test with <code>tools/test_motor.py</code>, see <a href="tracks.html">Tracks</a>.</li>
+<li>[x] Arm and camera directions, and the arm's zero pose (by eye): checked on the robot.</li>
+<li>[ ] Arm link lengths: compare the RViz model with the robot at 0°.</li>
+<li>[x] IMU mounting: measured by tilting the robot. The chip faces backwards (x back, y right, z up), and
+  <code>rpy</code> on <code>imu_joint</code> accounts for it. Repeat if the board is moved.</li>
+<li>[ ] Accelerometer <code>accel_offset_*</code> and <code>accel_scale_*</code> in <code>rasptank.ros2_control.xacro</code>: the offsets are a
+  first estimate from three poses, and the scales are not measured. To do it fully, rest the robot
+  with each axis up, then down. <code>offset = (up + down) / 2</code>, <code>scale = 9.80665 / ((up - down) / 2)</code>.</li>
+<li>[ ] Servo <code>center_offset_us</code> trims (carried from <code>pi_robot</code>, currently 0).</li>
+</ul>
+<h3 id="track-friction">Track friction</h3>
+<p>The two tracks have different stiction. <code>calibrate_tracks.py</code> drives one track at a time and uses the
+gyro to see when the robot starts and stops turning. Put the robot on its normal floor, not on the
+stand, with half a metre clear all round and a charged battery. Then, on the Pi:</p>
+<pre><code class="language-bash">ros2 launch rasptank_bringup bringup.launch.py raw_track_duty:=true rviz:=false
+# in another terminal
+ros2 run rasptank_bringup calibrate_tracks.py
+</code></pre>
+<p>It turns the robot slowly back and forth for a minute or two and prints <code>min_duty</code> and <code>start_duty</code> for
+<code>rasptank.ros2_control.xacro</code>, plus matching values for the simulation. Ctrl+C stops it. It also
+reports motors that are swapped or reversed. Restart bringup without <code>raw_track_duty</code> afterwards.</p>
+<p>Pivoting on one track also drags the other one sideways, so the values are somewhat higher than
+driving straight needs. If the robot jumps off at low speed, lower <code>min_duty</code> on both sides equally.</p>
+<h2 id="roadmap">Roadmap</h2>
+<ol>
+<li>✅ Model, hardware plugins with mock mode, controllers, teleop</li>
+<li>✅ IMU: MPU6050 → bias removal → <code>imu_filter_madgwick</code> (sensor driver checked on the robot, filters in mock and simulation only)</li>
+<li>✅ Ultrasonic → <code>sensor_msgs/Range</code>. Next, the IR line sensor</li>
+<li>✅ Camera (<code>camera_ros</code>). Next, calibrate the lens, then vision nodes ported from <code>pi_robot/image_process</code></li>
+<li>Odometry: ✅ <code>robot_localization</code> EKF with tracks + gyro. Next, add optical flow (from <code>pi_robot/tools/optical_flow.py</code>)</li>
+<li>✅ Display, LEDs. Next, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)</li>
+</ol>
+<h2 id="notes">Notes</h2>
+<ul>
+<li><code>build/</code>, <code>install/</code> and <code>log/</code> have the Dropbox-ignore attribute set, so build output isn't synced.
+  If you delete them, re-mark them after the next build:
+  <code>for d in build install log; do setfattr -n user.com.dropbox.ignored -v 1 $d; done</code></li>
+<li>ROS version: Jazzy on 24.04, supported to May 2029. The plugins already use the
+  <code>on_init(HardwareComponentInterfaceParams)</code> API that Kilted and Lyrical use, so a later move to
+  Lyrical (26.04) should be small.</li>
+</ul>
+</main>
+</div>
+</body>
+</html>

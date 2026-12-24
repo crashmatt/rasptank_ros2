@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raspberry Pi setup - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html" aria-current="page">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="raspberry-pi-setup">Raspberry Pi setup</h1>
+<p>How the robot's Pi is configured, and why. For the installation steps, see "On the robot" in the
+<a href="readme.html">README</a>.</p>
+<h2 id="system">System</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>System</td>
+<td>Ubuntu Server 24.04, 64-bit</td>
+</tr>
+<tr>
+<td>ROS</td>
+<td>Jazzy, <code>ros-jazzy-ros-base</code> plus the packages this project needs</td>
+</tr>
+<tr>
+<td>User</td>
+<td><code>ubuntu</code>, login by SSH key</td>
+</tr>
+<tr>
+<td>Code</td>
+<td><code>~/rasptank_ros2</code>, cloned from GitHub</td>
+</tr>
+<tr>
+<td>Camera library</td>
+<td><code>~/libcamera_rpi</code>, built on the Pi</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="hardware-settings">Hardware settings</h2>
+<p>In <code>/boot/firmware/config.txt</code>:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dtparam=i2c_arm=on</code></td>
+<td>IMU, servo driver and display</td>
+</tr>
+<tr>
+<td><code>dtparam=spi=off</code></td>
+<td>SPI would take GPIO 8, the ultrasonic echo pin</td>
+</tr>
+</tbody>
+</table></div>
+<p>Changes take effect after a restart.</p>
+<h2 id="permissions">Permissions</h2>
+<p>The user must be in these groups:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Gives access to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dialout</code></td>
+<td><code>/dev/gpiochip0</code>: motors and ultrasonic sensor</td>
+</tr>
+<tr>
+<td><code>i2c</code></td>
+<td><code>/dev/i2c-1</code>. Installing <code>i2c-tools</code> creates this group</td>
+</tr>
+<tr>
+<td><code>video</code></td>
+<td>Camera</td>
+</tr>
+</tbody>
+</table></div>
+<p>The LEDs need administrator rights. Their service takes care of that.</p>
+<h2 id="services">Services</h2>
+<p><code>tools/install_services.sh</code> installs three programs that start at power-up, whether or not the robot software runs:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rasptank-display</code></td>
+<td>Status display</td>
+</tr>
+<tr>
+<td><code>rasptank-leds</code></td>
+<td>Status lights</td>
+</tr>
+<tr>
+<td><code>rasptank-ultrasonic</code></td>
+<td>Publishes the distance</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-bash">systemctl status rasptank-display              # is it running?
+journalctl -b -u rasptank-ultrasonic           # its log since power-up
+sudo systemctl disable --now rasptank-leds     # turn it off for good
+</code></pre>
+<ul>
+<li>The robot software itself does <strong>not</strong> start at power-up, because it moves the arm.</li>
+<li>The ultrasonic service waits up to 30 s for the network. ROS only uses networks that are up when a program starts.</li>
+<li>Only one program can use the ultrasonic pins. So <code>bringup.launch.py</code> doesn't start its own copy while the
+  service runs.</li>
+<li>After changing <code>ROS_DOMAIN_ID</code>, run the install script again.</li>
+</ul>
+<h2 id="network">Network</h2>
+<ul>
+<li>The robot and the PC must be on the same network, with the same <code>ROS_DOMAIN_ID</code> (0 unless you change it).</li>
+<li><strong>PC firewall:</strong> <code>ufw</code> blocks data from the robot until you allow it:
+  <code>sudo ufw allow from &lt;robot address&gt; proto udp</code>.</li>
+<li>Wi-Fi and Ethernet have different addresses. Reserve the Wi-Fi address in your router, so that it doesn't change.</li>
+<li>The Pi 4 supports 2.4 and 5 GHz. 5 GHz is faster, 2.4 GHz reaches further. For 5 GHz, the Wi-Fi country must be set.</li>
+</ul>
+<h2 id="updating-the-robot">Updating the robot</h2>
+<pre><code class="language-bash">cd ~/rasptank_ros2 &amp;&amp; git pull
+source /opt/ros/jazzy/setup.bash
+colcon build --symlink-install --packages-skip rasptank_sim
+sudo systemctl restart rasptank-display rasptank-leds rasptank-ultrasonic
+</code></pre>
+<p>If <code>tools/install_services.sh</code> itself changed, run it again too.</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware and wiring - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html" aria-current="page">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="hardware-and-wiring">Hardware and wiring</h1>
+<p>What is connected where: boards, connectors, pins, addresses and power.</p>
+<p>Pin numbers are BCM (GPIO) numbers unless they say "header pin". Connector details come from Adeept's
+circuit diagram (<code>Circuit-Schematic-Adeept_Robot-HAT.pdf</code>, in the kit's tutorial download).</p>
+<p><img alt="Wiring overview" src="images/wiring.svg" /></p>
+<h2 id="parts">Parts</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Type</th>
+<th>Connected to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Computer</td>
+<td>Raspberry Pi 4 Model B, 8 GB</td>
+<td></td>
+</tr>
+<tr>
+<td>Driver board</td>
+<td>Adeept Robot HAT</td>
+<td>Pi's 40-pin header</td>
+</tr>
+<tr>
+<td>Track motors</td>
+<td>2 DC gear motors, no encoders</td>
+<td>L298P motor driver on the HAT</td>
+</tr>
+<tr>
+<td>Servos</td>
+<td>5: base rotation, shoulder, wrist, gripper, camera tilt</td>
+<td>PCA9685 servo driver on the HAT</td>
+</tr>
+<tr>
+<td>Motion sensor (IMU)</td>
+<td>MPU6050</td>
+<td>I2C</td>
+</tr>
+<tr>
+<td>Display</td>
+<td>SSD1306 OLED, 128 x 64</td>
+<td>I2C</td>
+</tr>
+<tr>
+<td>Distance sensor</td>
+<td>Ultrasonic, trigger and echo pins</td>
+<td>GPIO</td>
+</tr>
+<tr>
+<td>Lights</td>
+<td>6 WS2812 RGB LEDs in one chain</td>
+<td>GPIO</td>
+</tr>
+<tr>
+<td>Line sensor</td>
+<td>3 infrared sensors</td>
+<td>GPIO. Not used by the software yet</td>
+</tr>
+<tr>
+<td>Camera</td>
+<td>OV5647</td>
+<td>Pi's camera connector</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gpio-pins">GPIO pins</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>GPIO</th>
+<th>Header pin</th>
+<th>Used for</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2, 3</td>
+<td>3, 5</td>
+<td>I2C data and clock</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>7</td>
+<td>Motor 1 enable (PWM)</td>
+<td>Out</td>
+</tr>
+<tr>
+<td>26, 21</td>
+<td>37, 40</td>
+<td>Motor 1 direction A, B</td>
+<td>Out</td>
+</tr>
+<tr>
+<td>17</td>
+<td>11</td>
+<td>Motor 2 enable (PWM)</td>
+<td>Out</td>
+</tr>
+<tr>
+<td>27, 18</td>
+<td>13, 12</td>
+<td>Motor 2 direction A, B</td>
+<td>Out</td>
+</tr>
+<tr>
+<td>11</td>
+<td>23</td>
+<td>Ultrasonic trigger</td>
+<td>Out</td>
+</tr>
+<tr>
+<td>8</td>
+<td>24</td>
+<td>Ultrasonic echo</td>
+<td>In</td>
+</tr>
+<tr>
+<td>12</td>
+<td>32</td>
+<td>RGB LED data</td>
+<td>Out</td>
+</tr>
+<tr>
+<td>20, 16, 19</td>
+<td>38, 36, 35</td>
+<td>Line sensor left, middle, right (from Adeept's code, not tested)</td>
+<td>In</td>
+</tr>
+<tr>
+<td>5, 6, 13</td>
+<td>29, 31, 33</td>
+<td>Switched outputs Port1, Port2, Port3</td>
+<td>Not used</td>
+</tr>
+<tr>
+<td>14, 15</td>
+<td>8, 10</td>
+<td>Serial port connector</td>
+<td>Not used</td>
+</tr>
+<tr>
+<td>7, 9, 10, 22, 23, 24, 25</td>
+<td>26, 21, 19, 15, 16, 18, 22</td>
+<td>Free</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>GPIO 8 and 11 also belong to the SPI bus, so <strong>SPI must be off</strong> or the ultrasonic sensor can't use them.
+See <a href="pi-setup.html">Raspberry Pi setup</a>.</p>
+<p><strong>Which motor drives which track, and which way they turn, is not known until tested.</strong> The software currently assumes
+that motor 1 is the left track. See <a href="tracks.html">Tracks</a>.</p>
+<h2 id="i2c-devices">I2C devices</h2>
+<p>All on bus 1 (<code>/dev/i2c-1</code>), at the default 100 kHz.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Device</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x3c</code></td>
+<td>Display</td>
+</tr>
+<tr>
+<td><code>0x40</code></td>
+<td>PCA9685 servo driver</td>
+</tr>
+<tr>
+<td><code>0x68</code></td>
+<td>MPU6050</td>
+</tr>
+<tr>
+<td><code>0x70</code></td>
+<td>Also the PCA9685: its shared "all call" address, not another device</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>i2cdetect -y 1</code> lists them without moving anything. When adding a device, avoid these addresses. An INA260 or
+INA219 battery sensor defaults to <code>0x40</code>, which would clash with the servo driver.</p>
+<p>The IMU is read 50 times a second, so anything else on this bus must keep its transfers short.</p>
+<h2 id="hat-connectors">HAT connectors</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Connector</th>
+<th>Pin 1</th>
+<th>Pin 2</th>
+<th>Pin 3</th>
+<th>Pin 4</th>
+<th>Pin 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vin (battery)</td>
+<td>GND</td>
+<td>+</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Servo 0 to 15</td>
+<td>Signal</td>
+<td>5 V</td>
+<td>GND</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>MPU6050</td>
+<td>3.3 V</td>
+<td>GND</td>
+<td>SCL</td>
+<td>SDA</td>
+<td></td>
+</tr>
+<tr>
+<td>IIC (display)</td>
+<td>3.3 V</td>
+<td>GND</td>
+<td>SCL</td>
+<td>SDA</td>
+<td></td>
+</tr>
+<tr>
+<td>Ultrasonic</td>
+<td>GND</td>
+<td>Echo (GPIO 8)</td>
+<td>Trigger (GPIO 11)</td>
+<td>5 V</td>
+<td></td>
+</tr>
+<tr>
+<td>WS2812</td>
+<td>GND</td>
+<td>5 V</td>
+<td>Data (GPIO 12)</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Tracking (line sensor)</td>
+<td>GND</td>
+<td>GPIO 19</td>
+<td>GPIO 16</td>
+<td>GPIO 20</td>
+<td>3.3 V</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Check the battery polarity with a meter</strong> before connecting a new pack. Don't rely on wire colours.</li>
+<li>The ultrasonic echo goes straight to the Pi, which only tolerates 3.3 V. If you replace that sensor, use one
+  with a 3.3 V output.</li>
+<li>In the circuit diagram, motor 1 is connector <code>motorB</code> and motor 2 is <code>motorA</code>. Adeept's code uses the letters the
+  other way round, so this guide uses numbers.</li>
+</ul>
+<h2 id="power">Power</h2>
+<p><img alt="Power paths" src="images/power.svg" /></p>
+<p>The battery feeds the motor driver directly. A 5 V, 5 A regulator (GS2678) makes 5 V for the Pi, servos and
+LEDs. Adeept gives 15 V as the limit for Vin, and measured peaks of about 3.75 A at 7.4 V. A 2S pack
+(8.4 V full) fits.</p>
+<p><strong>The power switch doesn't isolate the battery.</strong> According to the circuit diagram:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Switch</th>
+<th>Pi, servos, LEDs</th>
+<th>Track motor driver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ON</td>
+<td>Battery, through the regulator</td>
+<td>Battery</td>
+</tr>
+<tr>
+<td>OFF, battery connected</td>
+<td>Not from the battery</td>
+<td><strong>Still connected to the battery</strong></td>
+</tr>
+<tr>
+<td>OFF, 5 V supply connected</td>
+<td>5 V supply</td>
+<td><strong>5 V supply</strong>, through a diode</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Unplug the battery after every session.</strong> With the switch off, the motor driver can still drain it.</li>
+<li><strong>The tracks may move on a USB supply</strong> when the switch is off. The motor driver then gets roughly 4.5 V.
+  This comes from the diagram and has not been measured, so treat the tracks as live.</li>
+<li>Don't power the robot from a USB supply and the battery together with the switch on.</li>
+</ul>
+<p><strong>Servos and Pi share the same 5 V.</strong> Servo peaks can pull the Pi's supply down. With a long USB-C cable, starting
+five servos caused a low-voltage warning. With a short one it didn't, on the same 65 W charger.</p>
+<p>There is <strong>no battery voltage sensor</strong>. The Pi only warns when its own 5 V supply drops below about 4.6 V.</p>
+</main>
+</div>
+</body>
+</html>

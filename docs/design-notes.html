@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design notes and status - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html" aria-current="page">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="design-notes-and-status">Design notes and status</h1>
+<p>What has been tested, what is still an estimate, and why things were built this way.</p>
+<h2 id="tested-or-not">Tested or not</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>On the robot</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pi, ROS, Wi-Fi</td>
+<td>✅</td>
+<td></td>
+</tr>
+<tr>
+<td>Servos and their directions</td>
+<td>✅</td>
+<td>One joint at a time, light load</td>
+</tr>
+<tr>
+<td>IMU, mounting and offsets</td>
+<td>✅</td>
+<td>Offsets are a first estimate</td>
+</tr>
+<tr>
+<td>Camera</td>
+<td>✅</td>
+<td>Lens not calibrated</td>
+</tr>
+<tr>
+<td>Ultrasonic sensor</td>
+<td>✅</td>
+<td>Checked by eye at 30 cm and 3 m</td>
+</tr>
+<tr>
+<td>Display</td>
+<td>✅</td>
+<td></td>
+</tr>
+<tr>
+<td>RGB LEDs</td>
+<td>Partly</td>
+<td>Colours and order checked. Status colours only checked in a log</td>
+</tr>
+<tr>
+<td><strong>Track motors</strong></td>
+<td>❌</td>
+<td>Directions, sides and friction unknown</td>
+</tr>
+<tr>
+<td>Heading hold, position filter, track calibration</td>
+<td>❌</td>
+<td>Simulation only</td>
+</tr>
+<tr>
+<td>Line sensor</td>
+<td>❌</td>
+<td>No software yet</td>
+</tr>
+<tr>
+<td>Battery operation</td>
+<td>❌</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="still-to-measure">Still to measure</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Now</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sprocket radius</td>
+<td>22 mm</td>
+<td>Ruler</td>
+</tr>
+<tr>
+<td>Track separation, centre to centre</td>
+<td>135 mm</td>
+<td>Ruler</td>
+</tr>
+<tr>
+<td>Shoulder to wrist</td>
+<td>85 mm</td>
+<td>Ruler, joint centre to joint centre</td>
+</tr>
+<tr>
+<td>Wrist to base of fingers</td>
+<td>75 mm</td>
+<td>Ruler</td>
+</tr>
+<tr>
+<td>Sprocket speed at full power</td>
+<td>10 rad/s</td>
+<td>Time a straight run</td>
+</tr>
+<tr>
+<td>Track friction, each side</td>
+<td>Placeholder</td>
+<td><code>calibrate_tracks.py</code></td>
+</tr>
+<tr>
+<td>Turning slip (<code>wheel_separation_multiplier</code>)</td>
+<td>1.0</td>
+<td>Compare a commanded with a measured turn</td>
+</tr>
+<tr>
+<td>Sensor to front of tracks and gripper</td>
+<td>Unknown</td>
+<td>Ruler. Needed for stopping at obstacles</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="why-it-is-built-this-way">Why it is built this way</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ROS 2 Jazzy</td>
+<td>Supported to 2029 on Ubuntu 24.04. Replaces Adeept's code and the earlier <code>pi_robot</code> framework</td>
+</tr>
+<tr>
+<td>Ubuntu instead of Raspberry Pi OS</td>
+<td>ROS has ready-made packages for Ubuntu</td>
+</tr>
+<tr>
+<td>Drivers as <code>ros2_control</code> plugins</td>
+<td>Standard controllers work unchanged on the robot, on mock hardware and in simulation</td>
+</tr>
+<tr>
+<td><code>lgpio</code> instead of <code>pigpio</code></td>
+<td>Ubuntu 24.04 doesn't package <code>pigpio</code>'s service, and <code>lgpio</code> also works on a Pi 5</td>
+</tr>
+<tr>
+<td>Gyro bias learned only when the tracks are stopped</td>
+<td>Other filters treated slow turns as bias and cancelled them</td>
+</tr>
+<tr>
+<td>Heading hold with the gyro</td>
+<td>No encoders, and the two tracks have different friction</td>
+</tr>
+<tr>
+<td>Real belts in the simulation</td>
+<td>Wheels turn without skidding, so they gave misleading results</td>
+</tr>
+<tr>
+<td>Missing sensor stops the software</td>
+<td>An earlier version published made-up IMU data when the sensor failed</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="problems-already-solved">Problems already solved</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low voltage when the servos start</td>
+<td>Long, thin USB-C cable</td>
+<td>Short cable, and servos start one by one</td>
+</tr>
+<tr>
+<td>Ultrasonic pin "busy"</td>
+<td>SPI was using it</td>
+<td><code>dtparam=spi=off</code></td>
+</tr>
+<tr>
+<td>Camera found, but no picture</td>
+<td>Packaged library's helper crashes</td>
+<td>Library built on the Pi</td>
+</tr>
+<tr>
+<td>PC receives nothing from the robot</td>
+<td>PC firewall</td>
+<td><code>ufw</code> rule</td>
+</tr>
+<tr>
+<td>Simulation doesn't start on the PC</td>
+<td>Same firewall, blocking Gazebo's own traffic</td>
+<td><code>sim.launch.py</code> keeps it inside the PC</td>
+</tr>
+<tr>
+<td>Heading wrong from the start</td>
+<td>IMU started before the drive controller</td>
+<td>Fixed start-up order</td>
+</tr>
+<tr>
+<td>LED program can't see the robot software</td>
+<td>It ran as <code>root</code></td>
+<td>It gives up <code>root</code> after opening the LEDs</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="planned">Planned</h2>
+<ol>
+<li>Track test: which motor is on which side, and which way it turns. Then friction calibration.</li>
+<li>Battery voltage sensor, for example an INA260 at address <code>0x41</code>, with a monitor that warns and stops the tracks.</li>
+<li>Line sensor.</li>
+<li>Stopping at obstacles with the ultrasonic sensor.</li>
+<li>Camera calibration, then optical flow to measure real movement.</li>
+</ol>
+</main>
+</div>
+</body>
+</html>

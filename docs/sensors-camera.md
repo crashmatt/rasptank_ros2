@@ -1,0 +1,68 @@
+# Camera, distance and line sensors
+
+Settings and background of the camera, the ultrasonic distance sensor and the infrared line sensor.
+
+## Camera
+
+| Setting | Value | Why |
+|---|---|---|
+| Sensor | OV5647, on the Pi's camera connector | |
+| Picture | 640 x 480, 15 per second | About 5 Mbit/s when compressed |
+| JPEG quality | 70 | |
+| White balance | Indoor (`AwbMode: 4`) | "Auto" made white walls blue in warm room light |
+| Exposure | Automatic, limited by the frame time | 10 pictures per second would be about 25% brighter, but blurs more |
+
+- **Over Wi-Fi, use `/camera/image_raw/compressed`.** Uncompressed video at this size and rate needs well over
+  100 Mbit/s.
+- For daylight outdoors, use `AwbMode: 5`.
+- The lens is not calibrated, so the picture can't be used for measuring yet.
+- At the arm's middle position, the gripper hangs into the picture.
+
+**The packaged camera library doesn't work on this Pi.** Part of it runs in a separate helper process, which crashes
+before the first picture. `tools/build_libcamera_pi.sh` builds the library on the Pi, in `~/libcamera_rpi`, where the
+helper isn't needed. Run it again if a system update changes the version of `ros-jazzy-libcamera`.
+
+Settings: `src/rasptank_bringup/config/camera.yaml`.
+
+## Ultrasonic distance sensor
+
+| Setting | Value |
+|---|---|
+| Pins | Trigger GPIO 11, echo GPIO 8 |
+| Range | 0.02 to 4 m |
+| Rate | 10 per second. The limit is 16, or it could hear the previous echo |
+| Angle | About 15° wide (typical value, not measured) |
+
+The sensor sends a sound pulse and holds its echo pin high until the sound returns:
+
+```
+distance = echo time × 343 m/s ÷ 2
+```
+
+The time comes from the kernel, so a busy processor doesn't affect it. By eye, it matched at 3 m and 30 cm.
+
+| Situation | Published |
+|---|---|
+| Object in range | Distance in metres |
+| Nothing in range | `inf` |
+| Closer than 2 cm | `-inf` |
+| Sensor doesn't answer | Nothing, and a warning in the log |
+
+So a program that relies on it must also check how old the last message is. Soft, thin or angled objects may not
+return an echo. The distance is measured from the sensor, not from the front of the robot.
+
+Program: `src/rasptank_hardware/src/ultrasonic_node.cpp`. It runs as a service from power-up. See
+[Raspberry Pi setup](pi-setup.md).
+
+## Line sensor
+
+Three infrared sensors under the front that tell a dark line from a light floor. **Not tested, and not used by the
+software yet.**
+
+| Sensor | GPIO (from Adeept's code) |
+|---|---|
+| Left | 20 |
+| Middle | 16 |
+| Right | 19 |
+
+Still to find out: whether these pins are right, and whether a dark line reads as high or low.

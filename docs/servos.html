@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arm and camera servos - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html" aria-current="page">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="arm-and-camera-servos">Arm and camera servos</h1>
+<p>Channels, directions, limits and calibration of the five servos, and how they start.</p>
+<p><img alt="Arm at the middle position" src="images/arm.svg" /></p>
+<h2 id="the-five-servos">The five servos</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Joint</th>
+<th>Channel</th>
+<th>Limits</th>
+<th>Positive moves it</th>
+<th>At 0°</th>
+<th><code>direction</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shoulder_pan_joint</code></td>
+<td>0</td>
+<td>-63° to 63°</td>
+<td>Left</td>
+<td>Straight ahead (assumed)</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>shoulder_lift_joint</code></td>
+<td>1</td>
+<td>-63° to 45°</td>
+<td>Up</td>
+<td>Upper arm 45° up, leaning forwards</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>wrist_flex_joint</code></td>
+<td>2</td>
+<td>-20° to 45°</td>
+<td>Up</td>
+<td>At a right angle to the upper arm, so 45° down</td>
+<td>-1</td>
+</tr>
+<tr>
+<td><code>gripper_joint</code></td>
+<td>3</td>
+<td>-45° to 45°</td>
+<td>Open</td>
+<td>Half open (not measured)</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>camera_tilt_joint</code></td>
+<td>4</td>
+<td>-45° to 45°</td>
+<td>Up</td>
+<td>Level (assumed)</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p>The directions were checked on the robot by moving each joint 10° and back. The angles at 0° were judged by eye.</p>
+<p>Two settings affect direction, so take care which one you change:</p>
+<ul>
+<li><strong><code>direction</code> in <code>rasptank.ros2_control.xacro</code></strong> changes which way the servo turns.</li>
+<li><strong>The joint's <code>axis</code> in <code>rasptank.urdf.xacro</code></strong> only changes what the model in RViz thinks is positive.</li>
+</ul>
+<p>If the robot and RViz disagree but the servo's own direction suits you, change the axis. The limits are not
+symmetrical, so if you reverse <code>direction</code>, swap and negate the limits in both files.</p>
+<h2 id="from-angle-to-pulse">From angle to pulse</h2>
+<p>The PCA9685 sends each servo a pulse 50 times a second. Its width sets the angle:</p>
+<pre><code>pulse = 1500 µs + angle × direction × 11.1 µs per degree + center_offset_us
+</code></pre>
+<ul>
+<li>That is 800 to 2200 µs over 126°, carried over from <code>pi_robot</code>.</li>
+<li>The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits.</li>
+<li>One step of the driver chip is about 4.9 µs, or 0.44°. That is the finest movement possible.</li>
+</ul>
+<p>To trim a joint that is slightly off at 0°, set its <code>center_offset_us</code>: 11 µs is about 1°.</p>
+<h2 id="starting-and-stopping">Starting and stopping</h2>
+<ul>
+<li><strong>At start-up every servo goes to 0°</strong>, one after the other, half a second apart: camera, gripper, wrist, base
+  rotation, shoulder. This keeps their starting currents from adding up. The time is <code>start_interval</code>.</li>
+<li><strong>When the software stops, the servos keep holding</strong>, so the arm doesn't drop. Release them with
+  <code>tools/release_servos.sh</code>, or set <code>release_on_shutdown</code> to <code>true</code>.</li>
+<li><strong>On a restart, servos that are holding keep holding</strong> until their turn. The driver doesn't restart the chip if
+  it is already running at the right frequency.</li>
+<li>After a power cut, all outputs are off and the arm is limp.</li>
+</ul>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li><strong>Servos don't report their position.</strong> ROS shows the commanded position, even if the arm is blocked.</li>
+<li><strong>Nothing prevents collisions.</strong> In the model, the lowest shoulder position puts the gripper about 5 cm below
+  the floor.</li>
+<li>The arm lengths are estimates: 85 mm shoulder to wrist, 75 mm wrist to the base of the fingers.</li>
+</ul>
+<h2 id="where-it-is-set">Where it is set</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Channels, limits, pulse widths, trims, start order</td>
+<td><code>src/rasptank_description/urdf/rasptank.ros2_control.xacro</code></td>
+</tr>
+<tr>
+<td>Lengths, neutral angles, axes</td>
+<td><code>src/rasptank_description/urdf/rasptank.urdf.xacro</code></td>
+</tr>
+<tr>
+<td>Driver</td>
+<td><code>src/rasptank_hardware/src/pca9685_servo_system.cpp</code>, <code>pca9685.cpp</code></td>
+</tr>
+<tr>
+<td>Controllers</td>
+<td><code>src/rasptank_bringup/config/controllers.yaml</code></td>
+</tr>
+</tbody>
+</table></div>
+</main>
+</div>
+</body>
+</html>

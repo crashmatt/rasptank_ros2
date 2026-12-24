@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual test scenarios - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html" aria-current="page">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="manual-test-scenarios">Manual test scenarios</h1>
+<p>Start the simulation or the mock stack first (see <a href="testing.html">TESTING.md</a>). In the simulation, add
+<code>--use-sim-time</code> to the <code>ros2 topic pub</code> commands and leave out <code>use_mock_hardware</code>.
+<code>check_sim.py</code> covers scenarios 1 to 4 automatically.</p>
+<h2 id="1-drive-straight">1. Drive straight</h2>
+<pre><code class="language-bash">ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/TwistStamped \
+  '{header: {stamp: now}, twist: {linear: {x: 0.15}}}'
+</code></pre>
+<p>Stop with Ctrl+C after a few seconds.</p>
+<ul>
+<li><code>/diff_drive_controller/odom</code> position x increases at 0.15 m/s (the limit is 0.20).</li>
+<li>Simulation: the robot stays within a few degrees of straight. With <code>heading_hold:=false</code> it veers
+  towards its stiffer track, and odometry does not show this.</li>
+<li>The robot stops within about a second of the last command.</li>
+</ul>
+<h2 id="2-turn-on-the-spot">2. Turn on the spot</h2>
+<p>As above with <code>twist: {angular: {z: 0.5}}</code>.</p>
+<ul>
+<li>It turns left (counter-clockwise from above).</li>
+<li>Simulation: it turns by about the commanded amount. With <code>heading_hold:=false</code> it falls short.</li>
+</ul>
+<h2 id="3-arm-gripper-and-camera">3. Arm, gripper and camera</h2>
+<pre><code class="language-bash">ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
+</code></pre>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Joint</th>
+<th>Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shoulder_pan_joint</code></td>
+<td>-63 to 63 deg</td>
+</tr>
+<tr>
+<td><code>shoulder_lift_joint</code></td>
+<td>-63 to 45 deg</td>
+</tr>
+<tr>
+<td><code>wrist_flex_joint</code></td>
+<td>-20 to 45 deg</td>
+</tr>
+<tr>
+<td><code>gripper_joint</code></td>
+<td>-45 to 45 deg</td>
+</tr>
+<tr>
+<td><code>camera_tilt_joint</code></td>
+<td>-45 to 45 deg</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Each slider moves its joint in RViz, and in Gazebo when simulating.</li>
+</ul>
+<h2 id="4-imu">4. IMU</h2>
+<p>Leave the robot stopped for 10 s after launch, then:</p>
+<pre><code class="language-bash">ros2 topic hz /imu/data          # 50 Hz
+ros2 topic echo /imu/gyro_bias   # settled, and holds still while driving
+</code></pre>
+<ul>
+<li>Mock: the bias settles on (0.01, -0.02, 0.03) rad/s, and <code>/imu/data</code> shows no rotation.</li>
+<li>Simulation: the bias settles near 0.02 rad/s, positive or negative, on each axis. While turning,
+  <code>/imu/data</code> angular velocity z follows the turn rate.</li>
+</ul>
+<h2 id="5-everything-together">5. Everything together</h2>
+<p>Drive with teleop while moving the arm with the sliders.</p>
+<ul>
+<li>Neither disturbs the other, and no controller goes inactive (<code>ros2 control list_controllers</code>).</li>
+</ul>
+</main>
+</div>
+</body>
+</html>

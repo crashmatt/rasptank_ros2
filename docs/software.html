@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software overview - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html" aria-current="page">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="software-overview">Software overview</h1>
+<p>The packages, programs, topics and settings that make up the robot software, and how they connect.</p>
+<p>ROS 2 Jazzy on Ubuntu 24.04, on both the robot and the PC.</p>
+<p><img alt="Data flow" src="images/software.svg" /></p>
+<h2 id="packages">Packages</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rasptank_description</code></td>
+<td>Robot model (URDF), hardware settings, RViz layout</td>
+</tr>
+<tr>
+<td><code>rasptank_hardware</code></td>
+<td>Drivers for the tracks, servos, IMU and ultrasonic sensor</td>
+</tr>
+<tr>
+<td><code>rasptank_control</code></td>
+<td><code>heading_hold</code></td>
+</tr>
+<tr>
+<td><code>rasptank_bringup</code></td>
+<td>Start-up file, settings, display and LED programs, track calibration</td>
+</tr>
+<tr>
+<td><code>rasptank_sim</code></td>
+<td>Gazebo simulation. PC only</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="drivers">Drivers</h2>
+<p>The first three are plugins for <code>ros2_control</code>, the standard ROS system for robot hardware. One program,
+<code>ros2_control_node</code>, runs them all, 50 times a second. The controllers on top of them are standard packages.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Driver</th>
+<th>Hardware</th>
+<th>Reaches it through</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TrackDriveSystem</code></td>
+<td>L298P, 2 motors</td>
+<td><code>lgpio</code> (<code>/dev/gpiochip0</code>)</td>
+</tr>
+<tr>
+<td><code>Pca9685ServoSystem</code></td>
+<td>PCA9685, 5 servos</td>
+<td><code>/dev/i2c-1</code></td>
+</tr>
+<tr>
+<td><code>Mpu6050Sensor</code></td>
+<td>MPU6050</td>
+<td><code>/dev/i2c-1</code></td>
+</tr>
+<tr>
+<td><code>ultrasonic_node</code></td>
+<td>Ultrasonic sensor</td>
+<td><code>lgpio</code></td>
+</tr>
+<tr>
+<td><code>status_display.py</code></td>
+<td>SSD1306 display</td>
+<td><code>/dev/i2c-1</code></td>
+</tr>
+<tr>
+<td><code>status_leds.py</code></td>
+<td>WS2812 LEDs</td>
+<td><code>rpi_ws281x</code></td>
+</tr>
+<tr>
+<td><code>camera_ros</code> (standard)</td>
+<td>OV5647 camera</td>
+<td><code>libcamera</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>mock_hardware</code> makes the first four run without touching any hardware.</p>
+<h2 id="topics">Topics</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/cmd_vel</code></td>
+<td>Drive commands (<code>TwistStamped</code>). Publish here</td>
+</tr>
+<tr>
+<td><code>/diff_drive_controller/cmd_vel</code></td>
+<td>Commands after heading correction</td>
+</tr>
+<tr>
+<td><code>/diff_drive_controller/odom</code></td>
+<td>Movement according to the motor commands</td>
+</tr>
+<tr>
+<td><code>/odometry/filtered</code></td>
+<td>Best position estimate</td>
+</tr>
+<tr>
+<td><code>/imu/data_raw</code>, <code>/imu/data_unbiased</code>, <code>/imu/data</code></td>
+<td>IMU: raw, bias removed, with roll and pitch</td>
+</tr>
+<tr>
+<td><code>/joint_states</code></td>
+<td>Track and servo positions, as commanded</td>
+</tr>
+<tr>
+<td><code>/camera/image_raw/compressed</code></td>
+<td>Video</td>
+</tr>
+<tr>
+<td><code>/ultrasonic/range</code></td>
+<td>Distance</td>
+</tr>
+<tr>
+<td><code>/leds/left</code>, <code>/leds/right</code></td>
+<td>LED colours from other programs</td>
+</tr>
+</tbody>
+</table></div>
+<p>The arm, gripper and camera tilt are moved with <code>FollowJointTrajectory</code> actions, for example
+<code>/arm_controller/follow_joint_trajectory</code>.</p>
+<h2 id="start-up-options">Start-up options</h2>
+<p>For <code>ros2 launch rasptank_bringup bringup.launch.py</code>:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>use_mock_hardware</code></td>
+<td><code>false</code></td>
+<td><code>true</code>: no real hardware</td>
+</tr>
+<tr>
+<td><code>rviz</code></td>
+<td><code>true</code></td>
+<td>Use <code>false</code> on the robot</td>
+</tr>
+<tr>
+<td><code>use_imu</code></td>
+<td><code>true</code></td>
+<td><code>false</code>: also turns off heading hold and the position filter</td>
+</tr>
+<tr>
+<td><code>heading_hold</code></td>
+<td><code>true</code></td>
+<td>Corrects veering with the gyro</td>
+</tr>
+<tr>
+<td><code>use_camera</code></td>
+<td>On with real hardware</td>
+<td></td>
+</tr>
+<tr>
+<td><code>use_ultrasonic</code></td>
+<td>On, unless its service runs or in the simulation</td>
+<td></td>
+</tr>
+<tr>
+<td><code>raw_track_duty</code></td>
+<td><code>false</code></td>
+<td><code>true</code>: only for <code>calibrate_tracks.py</code></td>
+</tr>
+<tr>
+<td><code>gpio_chip</code></td>
+<td><code>0</code></td>
+<td>Correct for the Pi 4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Order of start-up: the main controllers, then the drive controller, then the IMU. The IMU has to come after the
+drive controller. See <a href="imu-odometry.html">IMU and position</a>.</p>
+<h2 id="settings-files">Settings files</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rasptank_description/urdf/rasptank.ros2_control.xacro</code></td>
+<td>Pins, addresses, servo and motor calibration, IMU ranges</td>
+</tr>
+<tr>
+<td><code>rasptank_description/urdf/rasptank.urdf.xacro</code></td>
+<td>Dimensions, joint axes, sensor positions</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup/config/controllers.yaml</code></td>
+<td>Speed limits, controllers</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup/config/heading_hold.yaml</code></td>
+<td>Heading correction</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup/config/imu.yaml</code></td>
+<td>Gyro bias, roll and pitch filter</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup/config/ekf.yaml</code></td>
+<td>Position filter</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup/config/camera.yaml</code></td>
+<td>Camera</td>
+</tr>
+<tr>
+<td><code>rasptank_sim/config/track_motors.yaml</code></td>
+<td>Simulated track friction</td>
+</tr>
+</tbody>
+</table></div>
+<p>All are under <code>src/</code>.</p>
+<h2 id="simulation">Simulation</h2>
+<p>The simulation runs the same controllers, IMU chain and settings, with Gazebo in place of the hardware drivers. The
+tracks are real belts that skid when turning, not wheels. A small program, <code>track_motors</code>, applies the real driver's
+power calculation and a guessed friction for each side.</p>
+<p>It doesn't simulate the ultrasonic sensor, camera, display or LEDs. See <a href="testing.html">Testing</a>.</p>
+</main>
+</div>
+</body>
+</html>

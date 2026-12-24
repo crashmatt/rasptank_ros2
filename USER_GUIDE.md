@@ -1,7 +1,7 @@
 # RaspTank user guide
 
 How to switch on, drive and look after the robot. For installation, settings and how the software works,
-see the [README](README.md).
+see the [README](README.md) and the [guides](docs/index.html) (open that file in a browser).
 
 > **Not ready to drive yet.** The track motors have not been tested with this software. Do the first
 > start-up on a stand, with the tracks off the ground and someone ready to switch off the power.
@@ -18,10 +18,13 @@ see the [README](README.md).
 
 | Supply | Good for |
 |---|---|
-| 5 V, 3 A USB-C charger with a **short, thick cable** | Everything except the tracks, with light arm movements |
+| 5 V, 3 A USB-C charger with a **short, thick cable** | Bench work: everything except driving, with light arm movements |
 | Battery | Tracks, and the arm under load |
 
 Use one or the other, not both.
+
+- **Unplug the battery after every session.** The power switch doesn't disconnect it from the track motor driver.
+- **On a USB supply with the switch off, the tracks may still move**, only weaker. Treat them as live.
 
 **The robot can't measure its battery.** Put a LiPo alarm on the pack's balance plug, set to 3.5 V per
 cell, and disconnect the pack after every session. The low-voltage warning on the robot is about the

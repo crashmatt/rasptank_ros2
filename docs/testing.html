@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing without the robot - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html" aria-current="page">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="testing-without-the-robot">Testing without the robot</h1>
+<div class="table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Mock hardware</th>
+<th>Gazebo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td><code>ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true</code></td>
+<td><code>ros2 launch rasptank_sim sim.launch.py</code></td>
+</tr>
+<tr>
+<td>Runs our hardware plugins</td>
+<td>Yes, without I/O</td>
+<td>No, Gazebo replaces them</td>
+</tr>
+<tr>
+<td>Physics, collisions</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>IMU</td>
+<td>Fixed values, ignores driving</td>
+<td>Follows the simulated motion, with noise and bias</td>
+</tr>
+</tbody>
+</table></div>
+<p>Run one or the other, not both. In each, Gazebo or the mock is started together with the
+controllers, the IMU chain and RViz.</p>
+<h2 id="simulation">Simulation</h2>
+<pre><code class="language-bash">ros2 launch rasptank_sim sim.launch.py              # Gazebo window and RViz
+ros2 launch rasptank_sim sim.launch.py gui:=false   # headless
+ros2 launch rasptank_sim sim.launch.py ideal_tracks:=true   # no stiction, for comparison
+</code></pre>
+<p>Drive and move the arm from other terminals:</p>
+<pre><code class="language-bash">ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -p use_sim_time:=true
+ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller --ros-args -p use_sim_time:=true
+</code></pre>
+<p><code>use_sim_time</code> matters for anything that sends stamped commands. With wall-clock stamps the drive
+controller can't tell when a command is out of date, so the robot may not stop by itself.</p>
+<h3 id="tracks-and-stiction">Tracks and stiction</h3>
+<p>Each track is a belt that touches the ground along its length (Gazebo's <code>TrackController</code>), so
+turning means skidding. The <code>track_motors</code> node sits between the drive controller and the belts. It
+runs the robot driver's own code and settings, starting push included, then applies the friction of
+each side:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th><code>rasptank_sim/config/track_motors.yaml</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>static_duty</code></td>
+<td>Stiction: duty needed to start a stopped track</td>
+</tr>
+<tr>
+<td><code>kinetic_duty</code></td>
+<td>Running friction: duty lost while moving</td>
+</tr>
+</tbody>
+</table></div>
+<p>The values are placeholders, with the right track stiffer. <code>calibrate_tracks.py</code> measures them on the
+robot (see the README). To try it in the simulation, launch with <code>raw_track_duty:=true</code> and run
+<code>ros2 run rasptank_bringup calibrate_tracks.py --ros-args -p use_sim_time:=true</code>.</p>
+<p>Ground friction
+(<code>track_grip</code>, <code>track_skid</code>) is in <code>rasptank.gazebo.xacro</code>; tune <code>track_skid</code> until a turn on the
+spot matches the robot.</p>
+<p>The driver fights this friction with its own per-track settings in <code>rasptank.ros2_control.xacro</code>:
+<code>min_duty</code> (set it to the running friction) and <code>start_duty</code> for <code>start_time</code> (a push, just above
+the stiction). They are equal on both sides until measured, so without <code>heading_hold</code> the simulated
+robot veers.</p>
+<p>Track odometry (<code>/diff_drive_controller/odom</code>) and <code>/joint_states</code> show the commanded motion, as on the
+robot, which has no encoders. So track odometry does not notice veering or under-turning, nor that
+<code>heading_hold</code> is correcting them. The IMU does, and so does <code>/odometry/filtered</code>, which combines the
+two. Launch with <code>heading_hold:=false</code> to see the robot without that correction.</p>
+<h3 id="automatic-check">Automatic check</h3>
+<p>With the simulation running:</p>
+<pre><code class="language-bash">ros2 run rasptank_sim check_sim.py
+</code></pre>
+<p>It takes about a minute and compares Gazebo's true pose with odometry and the IMU: resting level,
+gyro bias, driving straight, stopping when commands stop, turning, and arm positions. <code>INFO</code> lines
+show how far it veers, under-turns, and what a slow crawl does. It exits non-zero if a check fails.
+Start from a fresh launch: the robot must be at the origin.</p>
+<p>Without a ROS install:</p>
+<pre><code class="language-bash">SIM=1 docker/run.sh colcon build --symlink-install
+SIM=1 docker/run.sh bash -c 'ros2 launch rasptank_sim sim.launch.py gui:=false &gt;/tmp/sim.log 2&gt;&amp;1 &amp; ros2 run rasptank_sim check_sim.py'
+</code></pre>
+<h3 id="what-the-simulation-does-not-tell-you">What the simulation does not tell you</h3>
+<ul>
+<li><strong>Exact slip and stiction</strong> until the friction values above are measured. The effects are
+  realistic, the amounts are not.</li>
+<li><strong>Track detail.</strong> The belts are rigid, with no tension, cleats or suspension.</li>
+<li><strong>The motor driver itself</strong> (GPIO, PWM). Only its speed-to-duty mapping is shared.</li>
+<li><strong>Weight and balance.</strong> All masses are estimates.</li>
+</ul>
+<h2 id="things-to-try">Things to try</h2>
+<p>Scenarios 1 to 3 work in both setups. See <a href="testing-scenarios.html">TESTING_SCENARIOS.md</a>.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<pre><code class="language-bash">ros2 control list_controllers           # all should be active
+ros2 control list_hardware_components
+ros2 topic hz /clock                    # simulation only: is time advancing?
+</code></pre>
+</main>
+</div>
+</body>
+</html>

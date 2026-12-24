@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaspTank user guide - RaspTank</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="index.html">RaspTank guides</a></header>
+<div class="layout">
+<nav aria-label="Guides"><h2>Use the robot</h2><ul><li><a href="user-guide.html" aria-current="page">RaspTank user guide</a></li></ul><h2>Hardware</h2><ul><li><a href="hardware.html">Hardware and wiring</a></li><li><a href="servos.html">Arm and camera servos</a></li><li><a href="tracks.html">Tracks and driving</a></li><li><a href="imu-odometry.html">IMU and position</a></li><li><a href="sensors-camera.html">Camera, distance and line sensors</a></li><li><a href="display-leds.html">Display and lights</a></li></ul><h2>Software</h2><ul><li><a href="software.html">Software overview</a></li><li><a href="pi-setup.html">Raspberry Pi setup</a></li><li><a href="design-notes.html">Design notes and status</a></li></ul><h2>Install and test</h2><ul><li><a href="readme.html">Installation and reference</a></li><li><a href="testing.html">Testing without the robot</a></li><li><a href="testing-scenarios.html">Manual test scenarios</a></li></ul></nav>
+<main>
+<h1 id="rasptank-user-guide">RaspTank user guide</h1>
+<p>How to switch on, drive and look after the robot. For installation, settings and how the software works,
+see the <a href="readme.html">README</a> and the <a href="index.html">guides</a> (open that file in a browser).</p>
+<blockquote>
+<p><strong>Not ready to drive yet.</strong> The track motors have not been tested with this software. Do the first
+start-up on a stand, with the tracks off the ground and someone ready to switch off the power.</p>
+</blockquote>
+<h2 id="safety">Safety</h2>
+<ul>
+<li><strong>The arm moves by itself when the robot software starts.</strong> All five servos go to mid-travel, one after
+  the other. Keep hands, cables and faces clear.</li>
+<li><strong>Nothing stops the robot at obstacles or edges.</strong> The distance sensor only measures.</li>
+<li><strong>Nothing stops the arm from hitting the floor or the robot itself.</strong> Make small moves.</li>
+<li><strong>To stop everything, switch off or unplug the power.</strong> The arm then drops.</li>
+</ul>
+<h2 id="power">Power</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Supply</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 V, 3 A USB-C charger with a <strong>short, thick cable</strong></td>
+<td>Bench work: everything except driving, with light arm movements</td>
+</tr>
+<tr>
+<td>Battery</td>
+<td>Tracks, and the arm under load</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use one or the other, not both.</p>
+<ul>
+<li><strong>Unplug the battery after every session.</strong> The power switch doesn't disconnect it from the track motor driver.</li>
+<li><strong>On a USB supply with the switch off, the tracks may still move</strong>, only weaker. Treat them as live.</li>
+</ul>
+<p><strong>The robot can't measure its battery.</strong> Put a LiPo alarm on the pack's balance plug, set to 3.5 V per
+cell, and disconnect the pack after every session. The low-voltage warning on the robot is about the
+Pi's own 5 V supply. It does not protect the battery.</p>
+<h2 id="switching-on">Switching on</h2>
+<ol>
+<li>Clear the space around the arm and connect the power.</li>
+<li>Wait about a minute. The display comes on, and the lights turn dim blue.</li>
+<li>Read the robot's address from the top line of the display.</li>
+</ol>
+<p>The arm stays limp until you start the robot software.</p>
+<h3 id="display">Display</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>192.168.x.x</code></td>
+<td>The robot's address. <code>No network</code> means it isn't connected</td>
+</tr>
+<tr>
+<td><code>Wi-Fi: good / fair / weak</code></td>
+<td>Signal strength</td>
+</tr>
+<tr>
+<td><code>Robot: running / stopped</code></td>
+<td>Whether the robot software is running</td>
+</tr>
+<tr>
+<td><code>Distance: 0.33 m</code></td>
+<td>Distance to whatever is in front. <code>clear</code>: nothing within 4 m. <code>--</code>: no reading</td>
+</tr>
+<tr>
+<td><code>CPU: 54 C</code></td>
+<td>Processor temperature. Changes to <code>! LOW VOLTAGE</code> or <code>! HOT</code> as a warning</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="lights">Lights</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Lights</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dim blue</td>
+<td>On, robot software not running</td>
+</tr>
+<tr>
+<td>Dim green</td>
+<td>Robot software running</td>
+</tr>
+<tr>
+<td>Blinking amber on one side</td>
+<td>Turning to that side</td>
+</tr>
+<tr>
+<td>Blinking red</td>
+<td>Low supply voltage, or processor too hot. Check the display</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="starting-the-robot-software">Starting the robot software</h2>
+<p>You need a PC with ROS 2 set up as described in the README, on the same network as the robot.</p>
+<p><strong>In a first terminal</strong>, log in to the robot, using the address on its display:</p>
+<pre><code class="language-bash">ssh ubuntu@&lt;robot address&gt;
+</code></pre>
+<p>Then start the software there:</p>
+<pre><code class="language-bash">cd ~/rasptank_ros2
+source /opt/ros/jazzy/setup.bash &amp;&amp; source install/setup.bash
+ros2 launch rasptank_bringup bringup.launch.py rviz:=false
+</code></pre>
+<p>The arm moves to its middle position and the lights turn green. <strong>Leave the robot still for 20 seconds</strong>,
+so it can calibrate its motion sensor.</p>
+<p>Leave this terminal open. Ctrl+C in it stops the robot software.</p>
+<h2 id="controlling-it-from-the-pc">Controlling it from the PC</h2>
+<p>In <strong>every new terminal on the PC</strong>, first run this in the <code>rasptank_ros2</code> folder:</p>
+<pre><code class="language-bash">source /opt/ros/jazzy/setup.bash &amp;&amp; source install/setup.bash
+</code></pre>
+<h3 id="drive">Drive</h3>
+<pre><code class="language-bash">ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
+  -p speed:=0.1 -p turn:=0.5
+</code></pre>
+<p>Click in that terminal and <strong>hold</strong> a key:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i</code> / <code>,</code></td>
+<td>Forwards / backwards</td>
+</tr>
+<tr>
+<td><code>j</code> / <code>l</code></td>
+<td>Turn left / right on the spot</td>
+</tr>
+<tr>
+<td><code>u</code> / <code>o</code></td>
+<td>Forwards, curving left / right</td>
+</tr>
+<tr>
+<td><code>k</code></td>
+<td>Stop</td>
+</tr>
+<tr>
+<td><code>z</code> / <code>q</code></td>
+<td>10% slower / faster. Press <code>k</code> first: these also repeat the last movement</td>
+</tr>
+</tbody>
+</table></div>
+<p>The robot stops by itself about half a second after the last command, so letting go of the key stops it.
+This command starts at 0.1 m/s, half the robot's top speed.</p>
+<h3 id="arm-gripper-and-camera-tilt">Arm, gripper and camera tilt</h3>
+<pre><code class="language-bash">ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
+</code></pre>
+<p>Choose <code>/controller_manager</code> and a controller, press the round power button, then move the sliders.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Controller</th>
+<th>Joint</th>
+<th>Range</th>
+<th>Positive moves it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arm_controller</code></td>
+<td><code>shoulder_pan_joint</code></td>
+<td>-63° to 63°</td>
+<td>Left</td>
+</tr>
+<tr>
+<td></td>
+<td><code>shoulder_lift_joint</code></td>
+<td>-63° to 45°</td>
+<td>Up</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wrist_flex_joint</code></td>
+<td>-20° to 45°</td>
+<td>Up</td>
+</tr>
+<tr>
+<td><code>gripper_controller</code></td>
+<td><code>gripper_joint</code></td>
+<td>-45° to 45°</td>
+<td>Open</td>
+</tr>
+<tr>
+<td><code>camera_tilt_controller</code></td>
+<td><code>camera_tilt_joint</code></td>
+<td>-45° to 45°</td>
+<td>Up</td>
+</tr>
+</tbody>
+</table></div>
+<p>The sliders are in radians: 0.1 is about 6°, and 0 is the middle position. There, the shoulder leans
+forwards 45° up and the gripper points 45° down. <strong>Low shoulder positions can push the gripper into the
+floor.</strong></p>
+<h3 id="watch-the-camera">Watch the camera</h3>
+<pre><code class="language-bash">ros2 run rqt_image_view rqt_image_view &quot;/camera/image_raw compressed&quot;
+</code></pre>
+<p>Type the topic exactly like that, with a space before <code>compressed</code> and the quotes. At the middle
+position the gripper blocks part of the picture; raise the shoulder to clear it.</p>
+<p>To use the camera without the arm or tracks, run this on the robot instead of the robot software:</p>
+<pre><code class="language-bash">~/rasptank_ros2/tools/camera_only.sh
+</code></pre>
+<h3 id="see-the-robot-in-3d">See the robot in 3D</h3>
+<pre><code class="language-bash">rviz2 -d src/rasptank_description/rviz/drive.rviz
+</code></pre>
+<p>The position shown is an estimate from the motor commands and the motion sensor. It doesn't notice a
+blocked or spinning track.</p>
+<h2 id="switching-off">Switching off</h2>
+<ol>
+<li>Stop the robot software with Ctrl+C. <strong>The arm keeps holding its position</strong>, which wears the servos
+   and drains the battery.</li>
+<li>Support the arm, then on the robot run:
+   <code>bash
+   ~/rasptank_ros2/tools/release_servos.sh</code></li>
+<li>Shut the robot down. Pulling the power while it runs can damage its memory card.
+   <code>bash
+   sudo poweroff</code></li>
+<li>Wait until the green light on the Pi stops flashing, then disconnect the power. The coloured lights may
+   stay on until then.</li>
+</ol>
+<h2 id="trying-it-without-the-robot">Trying it without the robot</h2>
+<p>The simulation runs on the PC alone, with the same controls:</p>
+<pre><code class="language-bash">ros2 launch rasptank_sim sim.launch.py
+</code></pre>
+<p>Add <code>-p use_sim_time:=true</code> to the end of the drive command:</p>
+<pre><code class="language-bash">ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
+  -p speed:=0.1 -p turn:=0.5 -p use_sim_time:=true
+</code></pre>
+<p>For the arm window, add <code>--ros-args -p use_sim_time:=true</code>. <strong>Don't run the simulation while the real robot
+software is running</strong>: both would follow the same commands.</p>
+<h2 id="if-something-goes-wrong">If something goes wrong</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Try this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>! LOW VOLTAGE</code></td>
+<td>On USB: use a shorter, thicker cable, or move the arm less. On battery: stop and charge it</td>
+</tr>
+<tr>
+<td><code>No network</code>, or the PC can't log in</td>
+<td>Move closer to the router and wait a minute. Restart the robot if it doesn't come back</td>
+</tr>
+<tr>
+<td><code>Distance: --</code> for more than a minute after switching on</td>
+<td>On the robot: <code>sudo systemctl restart rasptank-ultrasonic</code>. Check the sensor's cable</td>
+</tr>
+<tr>
+<td>Display or lights stay off, but you can log in</td>
+<td><code>sudo systemctl restart rasptank-display rasptank-leds</code></td>
+</tr>
+<tr>
+<td>Robot software stops at once with an IMU error</td>
+<td>Check the motion sensor's cable. To run without it, add <code>use_imu:=false</code></td>
+</tr>
+<tr>
+<td>PC receives no video or data</td>
+<td>Allow the robot through the PC's firewall: <code>sudo ufw allow from &lt;robot address&gt; proto udp</code></td>
+</tr>
+<tr>
+<td>Camera window is blank</td>
+<td>Check the topic: <code>"/camera/image_raw compressed"</code>, with a space</td>
+</tr>
+<tr>
+<td>Heading in RViz is wrong after turning the robot by hand</td>
+<td>Expected. Leave it still for 10 seconds, or restart the robot software</td>
+</tr>
+<tr>
+<td>Robot doesn't drive straight</td>
+<td>Run the track calibration, "Track friction" in the README</td>
+</tr>
+</tbody>
+</table></div>
+<p>To see why a power-up service failed: <code>journalctl -b -u rasptank-display</code> (or <code>rasptank-leds</code>,
+<code>rasptank-ultrasonic</code>).</p>
+</main>
+</div>
+</body>
+</html>
