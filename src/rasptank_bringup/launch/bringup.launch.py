@@ -8,9 +8,9 @@ Arm:    ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
@@ -28,16 +28,19 @@ def generate_launch_description():
 
     use_mock_hardware = LaunchConfiguration('use_mock_hardware')
     use_imu = LaunchConfiguration('use_imu')
+    use_sim = LaunchConfiguration('use_sim')
+    controllers_file = PathJoinSubstitution([bringup_pkg, 'config', 'controllers.yaml'])
     robot_description = ParameterValue(
         Command([
             'xacro ', PathJoinSubstitution([description_pkg, 'urdf', 'rasptank.urdf.xacro']),
             ' use_mock_hardware:=', use_mock_hardware,
             ' gpio_chip:=', LaunchConfiguration('gpio_chip'),
             ' use_imu:=', use_imu,
+            ' use_sim:=', use_sim,
+            ' controllers_file:=', controllers_file,
         ]),
         value_type=str)
 
-    controllers_file = PathJoinSubstitution([bringup_pkg, 'config', 'controllers.yaml'])
     imu_file = PathJoinSubstitution([bringup_pkg, 'config', 'imu.yaml'])
 
     return LaunchDescription([
@@ -47,7 +50,11 @@ def generate_launch_description():
                               description='gpiochip number for the motor pins'),
         DeclareLaunchArgument('use_imu', default_value='true',
                               description='false: run without the MPU6050'),
+        DeclareLaunchArgument('use_sim', default_value='false',
+                              description='Set by rasptank_sim: Gazebo runs the controllers'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
+
+        SetParameter('use_sim_time', use_sim),
 
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              parameters=[{'robot_description': robot_description}],
@@ -56,6 +63,7 @@ def generate_launch_description():
         Node(package='controller_manager', executable='ros2_control_node',
              parameters=[controllers_file],
              remappings=[('~/robot_description', '/robot_description')],
+             condition=UnlessCondition(use_sim),
              output='screen'),
 
         Node(package='controller_manager', executable='spawner',

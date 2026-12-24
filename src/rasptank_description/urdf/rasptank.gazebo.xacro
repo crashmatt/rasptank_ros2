@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<!--
+  Simulation-only parts, included with use_sim:=true.
+
+  Tracks: Gazebo's TrackController moves the whole contact patch at the belt speed, so turning
+  means skidding. Belt speeds come from the track_motors node in rasptank_sim, which adds the
+  stiction of each side.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Friction with the ground, PLACEHOLDERS: mu1 along the belt (grip), mu2 sideways (how hard
+       it is to skid round in a turn). -->
+  <xacro:property name="track_grip" value="0.9"/>
+  <xacro:property name="track_skid" value="0.6"/>
+
+  <xacro:macro name="gazebo_track" params="side">
+    <!-- Keep the belt a separate link: TrackController works on a whole link. -->
+    <gazebo reference="${side}_track_belt_joint">
+      <preserveFixedJoint>true</preserveFixedJoint>
+    </gazebo>
+    <gazebo reference="${side}_track_belt">
+      <mu1>${track_grip}</mu1>
+      <mu2>${track_skid}</mu2>
+    </gazebo>
+    <gazebo>
+      <plugin filename="gz-sim-track-controller-system" name="gz::sim::systems::TrackController">
+        <link>${side}_track_belt</link>
+        <velocity_topic>/sim/${side}_belt_speed</velocity_topic>
+        <max_command_age>0.5</max_command_age>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
+  <xacro:gazebo_track side="left"/>
+  <xacro:gazebo_track side="right"/>
+
+  <!-- Name must match <sensor name="imu"> in rasptank.ros2_control.xacro.
+       Noise and bias are typical MPU6050 values; Gazebo picks a random sign for the bias. -->
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>100</update_rate>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.005</bias_stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.005</bias_stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.005</bias_stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <!-- Runs the controller manager inside Gazebo. -->
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers_file)</parameters>
+    </plugin>
+  </gazebo>
+</robot>

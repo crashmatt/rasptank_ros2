@@ -19,6 +19,7 @@ Open `rasptank_ros2.code-workspace` in VS Code to get all three side by side.
 |---|---|
 | `rasptank_description` | URDF/xacro model, `ros2_control` hardware description, RViz configs, `display.launch.py` |
 | `rasptank_hardware` | C++ `ros2_control` plugins: `TrackDriveSystem` (L298 via lgpio), `Pca9685ServoSystem` (PCA9685 via i2c-dev) and `Mpu6050Sensor` (MPU6050 via i2c-dev). All have a mock mode. |
+| `rasptank_sim` | Gazebo simulation: `sim.launch.py`, a test arena and an automatic check. PC only. |
 | `rasptank_bringup` | `bringup.launch.py`, `config/controllers.yaml` and `config/imu.yaml` |
 
 Controllers:
@@ -99,11 +100,23 @@ ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 
 Just the model with joint sliders: `ros2 launch rasptank_description display.launch.py`.
 
+## Simulate in Gazebo
+
+```bash
+ros2 launch rasptank_sim sim.launch.py
+# in another terminal
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true -p use_sim_time:=true
+```
+
+Same controllers, config and IMU chain as the robot, with skidding tracks and separate stiction on
+each side. See [TESTING.md](TESTING.md).
+
 ## Docker (clean build and tests, no ROS install needed)
 
 ```bash
 docker/run.sh colcon build --symlink-install
 docker/run.sh bash -c "colcon test && colcon test-result --verbose"
+SIM=1 docker/run.sh bash  # same, with Gazebo (headless)
 docker/run.sh bash      # shell with the workspace sourced
 ```
 
@@ -114,7 +127,9 @@ The image is headless (no RViz). It runs as your user, so build output stays you
 1. Flash **Ubuntu Server 24.04 64-bit** (Raspberry Pi Imager). A spare SD card keeps the old setup intact.
 2. Enable I2C (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`), then
    `sudo usermod -aG dialout,i2c,gpio $USER` (create the `gpio` group with a udev rule if missing).
-3. Install `ros-jazzy-ros-base` (no desktop needed) plus `liblgpio-dev`, then build as above.
+3. Install `ros-jazzy-ros-base` (no desktop needed) plus `liblgpio-dev`, then build without the simulation:
+   `rosdep install --from-paths src/rasptank_{hardware,description,bringup} --ignore-src -y` and
+   `colcon build --symlink-install --packages-skip rasptank_sim`.
 4. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
    RViz and teleop run on the PC. Both machines need the same `ROS_DOMAIN_ID` and the same network.
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
@@ -132,6 +147,7 @@ All of these are estimates or carried over, and need checking on the robot:
 - [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
 - [ ] `min_duty`: the lowest duty at which the tracks still move.
 - [ ] `wheel_separation_multiplier`: skid-steer slip (command 360°, measure the actual turn).
+- [ ] Track stiction, per side: `static_duty` and `kinetic_duty` in `rasptank_sim/config/track_motors.yaml`.
 - [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
 - [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
 - [ ] IMU mounting: tilt the robot and check the signs on `/imu/data_raw`, then set `rpy` on `imu_joint`.

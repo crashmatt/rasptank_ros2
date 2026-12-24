@@ -40,7 +40,53 @@
     </joint>
   </xacro:macro>
 
-  <xacro:macro name="rasptank_ros2_control" params="use_mock_hardware gpio_chip use_imu">
+  <!-- Shared by the real hardware and the simulation. -->
+  <xacro:macro name="track_joints">
+    <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot. -->
+    <xacro:track_joint name="left_track_joint" pin_a="26" pin_b="21" pin_enable="4" reversed="true"/>
+    <xacro:track_joint name="right_track_joint" pin_a="27" pin_b="18" pin_enable="17" reversed="true"/>
+  </xacro:macro>
+
+  <xacro:macro name="servo_joints">
+    <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="-63" max_limit="63"/>
+    <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="-63" max_limit="45"/>
+    <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="-20" max_limit="45" direction="-1"/>
+    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
+    <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45" reset="-20"/>
+  </xacro:macro>
+
+  <xacro:macro name="imu_sensor">
+    <sensor name="imu">
+      <state_interface name="orientation.x"/>
+      <state_interface name="orientation.y"/>
+      <state_interface name="orientation.z"/>
+      <state_interface name="orientation.w"/>
+      <state_interface name="angular_velocity.x"/>
+      <state_interface name="angular_velocity.y"/>
+      <state_interface name="angular_velocity.z"/>
+      <state_interface name="linear_acceleration.x"/>
+      <state_interface name="linear_acceleration.y"/>
+      <state_interface name="linear_acceleration.z"/>
+    </sensor>
+  </xacro:macro>
+
+  <xacro:macro name="rasptank_ros2_control" params="use_mock_hardware gpio_chip use_imu use_sim">
+
+    <!-- Simulation: Gazebo provides every joint and the IMU. -->
+    <xacro:if value="${use_sim}">
+      <ros2_control name="GazeboSim" type="system">
+        <hardware>
+          <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+        </hardware>
+        <xacro:track_joints/>
+        <xacro:servo_joints/>
+        <xacro:if value="${use_imu}">
+          <xacro:imu_sensor/>
+        </xacro:if>
+      </ros2_control>
+    </xacro:if>
+
+    <xacro:unless value="${use_sim}">
 
     <ros2_control name="TrackDrive" type="system">
       <hardware>
@@ -55,9 +101,7 @@
         <param name="min_duty">0.20</param>
         <param name="zero_threshold">0.02</param>
       </hardware>
-      <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot. -->
-      <xacro:track_joint name="left_track_joint" pin_a="26" pin_b="21" pin_enable="4" reversed="true"/>
-      <xacro:track_joint name="right_track_joint" pin_a="27" pin_b="18" pin_enable="17" reversed="true"/>
+      <xacro:track_joints/>
     </ros2_control>
 
     <ros2_control name="ArmServos" type="system">
@@ -70,11 +114,7 @@
         <!-- false: servos keep holding when the stack stops, so the arm doesn't drop. -->
         <param name="release_on_shutdown">false</param>
       </hardware>
-      <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="-63" max_limit="63"/>
-      <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="-63" max_limit="45"/>
-      <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="-20" max_limit="45" direction="-1"/>
-      <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
-      <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45" reset="-20"/>
+      <xacro:servo_joints/>
     </ros2_control>
 
     <xacro:if value="${use_imu}">
@@ -96,20 +136,10 @@
           <param name="accel_scale_y">1.0</param>
           <param name="accel_scale_z">1.0</param>
         </hardware>
-        <sensor name="imu">
-          <state_interface name="orientation.x"/>
-          <state_interface name="orientation.y"/>
-          <state_interface name="orientation.z"/>
-          <state_interface name="orientation.w"/>
-          <state_interface name="angular_velocity.x"/>
-          <state_interface name="angular_velocity.y"/>
-          <state_interface name="angular_velocity.z"/>
-          <state_interface name="linear_acceleration.x"/>
-          <state_interface name="linear_acceleration.y"/>
-          <state_interface name="linear_acceleration.z"/>
-        </sensor>
+        <xacro:imu_sensor/>
       </ros2_control>
     </xacro:if>
 
+    </xacro:unless>
   </xacro:macro>
 </robot>

@@ -1,0 +1,56 @@
+"""Simulate the RaspTank Pro in Gazebo with the same controllers and IMU chain as the robot.
+
+    ros2 launch rasptank_sim sim.launch.py              # Gazebo window and RViz
+    ros2 launch rasptank_sim sim.launch.py gui:=false   # headless
+
+Drive (use_sim_time is needed, or the drive controller misjudges the command's age):
+    ros2 run teleop_twist_keyboard teleop_twist_keyboard \
+        --ros-args -p stamped:=true -p use_sim_time:=true
+"""
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.substitutions import IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+from launch_ros.substitutions import FindPackageShare
+
+
+def generate_launch_description():
+    gui = LaunchConfiguration('gui')
+    return LaunchDescription([
+        DeclareLaunchArgument('gui', default_value='true',
+                              description='Show the Gazebo window and RViz'),
+        DeclareLaunchArgument('ideal_tracks', default_value='false',
+                              description='true: no stiction, belts run at the commanded speed'),
+        DeclareLaunchArgument('world', default_value=PathJoinSubstitution(
+            [FindPackageShare('rasptank_sim'), 'worlds', 'arena.sdf'])),
+
+        IncludeLaunchDescription(
+            PathJoinSubstitution([FindPackageShare('ros_gz_sim'), 'launch', 'gz_sim.launch.py']),
+            launch_arguments={
+                'gz_args': [IfElseSubstitution(gui, '-r ', '-r -s '), LaunchConfiguration('world')],
+                'on_exit_shutdown': 'true',
+            }.items()),
+        Node(package='ros_gz_bridge', executable='parameter_bridge',
+             arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+                        '/sim/left_belt_speed@std_msgs/msg/Float64]gz.msgs.Double',
+                        '/sim/right_belt_speed@std_msgs/msg/Float64]gz.msgs.Double'],
+             output='screen'),
+        Node(package='ros_gz_sim', executable='create',
+             arguments=['-topic', 'robot_description', '-name', 'rasptank', '-z', '0.002'],
+             output='screen'),
+
+        # Controller output -> motor and track friction -> belt speeds in Gazebo.
+        Node(package='rasptank_sim', executable='track_motors', name='track_motors',
+             parameters=[PathJoinSubstitution(
+                 [FindPackageShare('rasptank_sim'), 'config', 'track_motors.yaml']),
+                 {'ideal': ParameterValue(LaunchConfiguration('ideal_tracks'), value_type=bool),
+                  'use_sim_time': True}],
+             output='screen'),
+
+        # Gazebo provides the controller manager; everything else is the normal bringup.
+        IncludeLaunchDescription(
+            PathJoinSubstitution(
+                [FindPackageShare('rasptank_bringup'), 'launch', 'bringup.launch.py']),
+            launch_arguments={'use_sim': 'true', 'rviz': gui}.items()),
+    ])

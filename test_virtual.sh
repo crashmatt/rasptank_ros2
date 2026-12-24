@@ -1,73 +1,21 @@
-#!/bin/bash
-# Convenience script to launch virtual RaspTank testing environment
+#!/usr/bin/env bash
+# Shortcuts for testing without the robot. See TESTING.md.
+set -eo pipefail
+WS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-set -e
+for f in /opt/ros/jazzy/setup.bash "$WS/install/setup.bash"; do
+  [ -f "$f" ] || { echo "Missing $f: install ROS 2 Jazzy and build first (see README.md)" >&2; exit 1; }
+  source "$f"
+done
 
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-WORKSPACE_DIR="${SCRIPT_DIR}"
-
-# Source ROS2
-if [ ! -f "/opt/ros/jazzy/setup.bash" ]; then
-    echo "ERROR: ROS2 Jazzy not found. Install with:"
-    echo "  sudo apt install ros-jazzy-desktop"
-    exit 1
-fi
-
-source /opt/ros/jazzy/setup.bash
-source "${WORKSPACE_DIR}/install/setup.bash"
-
-# Default mode
-MODE="${1:-all}"
-
-case "$MODE" in
-    gazebo)
-        echo "🤖 Launching Gazebo simulation..."
-        ros2 launch rasptank_description gazebo.launch.py
-        ;;
-    bringup)
-        echo "⚙️  Launching robot stack with mock hardware..."
-        ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true rviz:=true
-        ;;
-    teleop)
-        echo "🎮 Launching teleop (i/j/k/l to drive)..."
-        ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
-        ;;
-    all)
-        echo "🤖 Full virtual testing setup"
-        echo ""
-        echo "This will launch 3 windows. Close any to exit all."
-        echo "  1. Gazebo simulation"
-        echo "  2. Robot stack (RViz)"
-        echo "  3. Teleop keyboard control (i/j/k/l)"
-        echo ""
-        
-        # Check if xterm is available
-        if ! command -v xterm &> /dev/null; then
-            echo "Installing xterm for multi-window launch..."
-            sudo apt-get install -y xterm
-        fi
-        
-        # Launch in separate terminals
-        xterm -e "cd ${WORKSPACE_DIR} && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch rasptank_description gazebo.launch.py" &
-        sleep 2
-        
-        xterm -e "cd ${WORKSPACE_DIR} && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true rviz:=true" &
-        sleep 2
-        
-        xterm -e "cd ${WORKSPACE_DIR} && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true" &
-        
-        wait
-        ;;
-    *)
-        echo "Usage: $0 [mode]"
-        echo ""
-        echo "Modes:"
-        echo "  gazebo   - Start Gazebo simulation only"
-        echo "  bringup  - Start robot stack with mock hardware, IMU included (RViz)"
-        echo "  teleop   - Start keyboard teleop (i/j/k/l)"
-        echo "  all      - Launch everything in separate windows (default)"
-        echo ""
-        echo "Example: $0 all"
-        exit 1
-        ;;
+case "${1:-}" in
+  sim)    exec ros2 launch rasptank_sim sim.launch.py "${@:2}" ;;
+  check)  exec ros2 run rasptank_sim check_sim.py ;;
+  mock)   exec ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true "${@:2}" ;;
+  # "teleop sim" when driving the simulation, plain "teleop" for mock hardware.
+  teleop) exec ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
+            -p use_sim_time:="$([ "${2:-}" = sim ] && echo true || echo false)" ;;
+  *)
+    echo "Usage: $0 sim [gui:=false] | check | mock | teleop [sim]"
+    exit 1 ;;
 esac

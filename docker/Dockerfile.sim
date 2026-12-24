@@ -1,0 +1,8 @@
+# Adds Gazebo to the build image, for headless simulation runs. Build with docker/run.sh (SIM=1).
+FROM rasptank_ros2:jazzy
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ros-jazzy-ros-gz-sim \
+      ros-jazzy-ros-gz-bridge \
+      ros-jazzy-gz-ros2-control \
+    && rm -rf /var/lib/apt/lists/*

@@ -12,6 +12,10 @@
   <xacro:arg name="use_mock_hardware" default="false"/>
   <xacro:arg name="gpio_chip" default="0"/>
   <xacro:arg name="use_imu" default="true"/>
+  <!-- Gazebo: set by bringup.launch.py use_sim:=true. -->
+  <xacro:arg name="use_sim" default="false"/>
+  <xacro:arg name="controllers_file" default=""/>
+  <xacro:property name="use_sim" value="$(arg use_sim)"/>
 
   <!-- ===== dimensions (m) - MEASURE ===== -->
   <xacro:property name="base_length" value="0.200"/>
@@ -42,7 +46,8 @@
   <material name="arm"><color rgba="0.2 0.4 0.8 1"/></material>
   <material name="sensor"><color rgba="0.1 0.7 0.3 1"/></material>
 
-  <xacro:macro name="box_link" params="name x y z ox:=0 oy:=0 oz:=0 material">
+  <!-- mass in kg. All masses are ESTIMATES; only the simulation uses them. -->
+  <xacro:macro name="box_link" params="name x y z mass ox:=0 oy:=0 oz:=0 material">
     <link name="${name}">
       <visual>
         <origin xyz="${ox} ${oy} ${oz}"/>
@@ -53,13 +58,19 @@
         <origin xyz="${ox} ${oy} ${oz}"/>
         <geometry><box size="${x} ${y} ${z}"/></geometry>
       </collision>
+      <inertial>
+        <origin xyz="${ox} ${oy} ${oz}"/>
+        <mass value="${mass}"/>
+        <inertia ixx="${mass*(y*y+z*z)/12}" iyy="${mass*(x*x+z*z)/12}" izz="${mass*(x*x+y*y)/12}"
+                 ixy="0" ixz="0" iyz="0"/>
+      </inertial>
     </link>
   </xacro:macro>
 
   <!-- ===== base ===== -->
   <link name="base_footprint"/>
 
-  <xacro:box_link name="base_link" x="${base_length}" y="${base_width}" z="${base_height}"
+  <xacro:box_link name="base_link" mass="1.0" x="${base_length}" y="${base_width}" z="${base_height}"
                   oz="${base_height/2 - sprocket_radius/2}" material="chassis"/>
 
   <joint name="base_joint" type="fixed">
@@ -68,14 +79,51 @@
     <origin xyz="0 0 ${sprocket_radius}"/>
   </joint>
 
-  <!-- Each track is modelled as its drive sprocket (the ros2_control joint) plus a
-       fixed visual of the belt. Skid-steer: diff_drive_controller treats it as a wheel. -->
+  <!-- Each track is a belt, which touches the ground, and its drive sprocket, which is the
+       ros2_control joint. diff_drive_controller calls each sprocket a "wheel". -->
+  <xacro:property name="belt_end_x" value="${track_length/2 - sprocket_radius}"/>
+  <xacro:macro name="belt_round" params="x">
+    <origin xyz="${x} 0 0" rpy="${pi/2} 0 0"/>
+    <geometry><cylinder radius="${sprocket_radius}" length="${track_width}"/></geometry>
+  </xacro:macro>
+  <xacro:macro name="belt_shape">
+    <visual>
+      <geometry><box size="${2*belt_end_x} ${track_width} ${2*sprocket_radius}"/></geometry>
+      <material name="track"/>
+    </visual>
+    <xacro:belt_end x="${belt_end_x}"/>
+    <xacro:belt_end x="${-belt_end_x}"/>
+    <!-- Ground contact as a row of road wheels, not one long box: with a box Gazebo puts the
+         sideways grip on one end of the belt, and the robot pivots there instead of its centre. -->
+    <xacro:belt_contact n="-3"/>
+    <xacro:belt_contact n="-2"/>
+    <xacro:belt_contact n="-1"/>
+    <xacro:belt_contact n="0"/>
+    <xacro:belt_contact n="1"/>
+    <xacro:belt_contact n="2"/>
+    <xacro:belt_contact n="3"/>
+  </xacro:macro>
+  <xacro:macro name="belt_end" params="x">
+    <visual>
+      <xacro:belt_round x="${x}"/>
+      <material name="track"/>
+    </visual>
+  </xacro:macro>
+  <xacro:macro name="belt_contact" params="n">
+    <collision>
+      <xacro:belt_round x="${n*belt_end_x/3}"/>
+    </collision>
+  </xacro:macro>
+
   <xacro:macro name="track" params="side y_sign">
     <link name="${side}_track_belt">
-      <visual>
-        <geometry><box size="${track_length} ${track_width} ${2*sprocket_radius}"/></geometry>
-        <material name="track"/>
-      </visual>
+      <xacro:belt_shape/>
+      <inertial>
+        <mass value="0.1"/>
+        <inertia ixx="${0.1*(track_width**2 + 4*sprocket_radius**2)/12}"
+                 iyy="${0.1*(track_length**2 + 4*sprocket_radius**2)/12}"
+                 izz="${0.1*(track_length**2 + track_width**2)/12}" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
     </link>
     <joint name="${side}_track_belt_joint" type="fixed">
       <parent link="base_link"/>
@@ -88,9 +136,12 @@
         <geometry><cylinder radius="${sprocket_radius*1.02}" length="${track_width*1.1}"/></geometry>
         <material name="sprocket"/>
       </visual>
-      <collision>
-        <geometry><cylinder radius="${sprocket_radius}" length="${track_width}"/></geometry>
-      </collision>
+      <inertial>
+        <mass value="0.05"/>
+        <inertia ixx="${0.05*(3*sprocket_radius**2 + track_width**2)/12}"
+                 iyy="${0.05*(3*sprocket_radius**2 + track_width**2)/12}"
+                 izz="${0.05*sprocket_radius**2/2}" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
     </link>
     <joint name="${side}_track_joint" type="continuous">
       <parent link="base_link"/>
@@ -105,7 +156,7 @@
   <xacro:track side="right" y_sign="-1"/>
 
   <!-- ===== arm ===== -->
-  <xacro:box_link name="shoulder_pan_link" x="0.030" y="0.030" z="${pan_height}"
+  <xacro:box_link name="shoulder_pan_link" mass="0.03" x="0.030" y="0.030" z="${pan_height}"
                   oz="${pan_height/2}" material="arm"/>
   <joint name="shoulder_pan_joint" type="revolute">
     <parent link="base_link"/>
@@ -116,7 +167,7 @@
   </joint>
 
   <!-- Zero pose assumed: upper arm vertical, forearm horizontal forward. CHECK on robot. -->
-  <xacro:box_link name="upper_arm_link" x="0.015" y="0.020" z="${upper_arm_length}"
+  <xacro:box_link name="upper_arm_link" mass="0.05" x="0.015" y="0.020" z="${upper_arm_length}"
                   oz="${upper_arm_length/2}" material="arm"/>
   <joint name="shoulder_lift_joint" type="revolute">
     <parent link="shoulder_pan_link"/>
@@ -126,7 +177,7 @@
     <limit lower="${-63*d2r}" upper="${45*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>
 
-  <xacro:box_link name="forearm_link" x="${forearm_length}" y="0.020" z="0.015"
+  <xacro:box_link name="forearm_link" mass="0.05" x="${forearm_length}" y="0.020" z="0.015"
                   ox="${forearm_length/2}" material="arm"/>
   <joint name="wrist_flex_joint" type="revolute">
     <parent link="upper_arm_link"/>
@@ -150,7 +201,7 @@
     <origin xyz="${forearm_length} 0 0"/>
   </joint>
 
-  <xacro:box_link name="gripper_link" x="${finger_length}" y="0.004" z="0.012"
+  <xacro:box_link name="gripper_link" mass="0.01" x="${finger_length}" y="0.004" z="0.012"
                   ox="${finger_length/2}" oy="-0.010" material="arm"/>
   <joint name="gripper_joint" type="revolute">
     <parent link="forearm_link"/>
@@ -168,7 +219,7 @@
   </joint>
 
   <!-- ===== camera on tilt servo ===== -->
-  <xacro:box_link name="camera_tilt_link" x="0.010" y="0.025" z="0.025" material="sensor"/>
+  <xacro:box_link name="camera_tilt_link" mass="0.02" x="0.010" y="0.025" z="0.025" material="sensor"/>
   <joint name="camera_tilt_joint" type="revolute">
     <parent link="base_link"/>
     <child link="camera_tilt_link"/>
@@ -193,7 +244,7 @@
   </joint>
 
   <!-- ===== sensors (frames for upcoming driver nodes) ===== -->
-  <xacro:box_link name="ultrasonic_link" x="0.010" y="0.045" z="0.020" material="sensor"/>
+  <xacro:box_link name="ultrasonic_link" mass="0.01" x="0.010" y="0.045" z="0.020" material="sensor"/>
   <joint name="ultrasonic_joint" type="fixed">
     <parent link="base_link"/>
     <child link="ultrasonic_link"/>
@@ -219,6 +270,11 @@
   <xacro:include filename="$(find rasptank_description)/urdf/rasptank.ros2_control.xacro"/>
   <xacro:rasptank_ros2_control use_mock_hardware="$(arg use_mock_hardware)"
                                gpio_chip="$(arg gpio_chip)"
-                               use_imu="$(arg use_imu)"/>
+                               use_imu="$(arg use_imu)"
+                               use_sim="$(arg use_sim)"/>
+
+  <xacro:if value="${use_sim}">
+    <xacro:include filename="$(find rasptank_description)/urdf/rasptank.gazebo.xacro"/>
+  </xacro:if>
 
 </robot>
