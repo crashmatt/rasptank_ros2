@@ -3,6 +3,8 @@
 ROS 2 (Jazzy) software for the **Adeept RaspTank Pro** (tracked base, 3-DOF arm with gripper,
 camera tilt, MPU6050, ultrasonic, IR line sensor, WS2812 LEDs, OLED).
 
+**To use the robot, see the [user guide](USER_GUIDE.md).** This file covers installation, settings and how it works.
+
 This replaces both the vendor code and the earlier custom ZMQ framework:
 
 | Folder | What it is |
