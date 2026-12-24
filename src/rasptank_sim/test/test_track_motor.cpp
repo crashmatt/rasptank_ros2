@@ -58,3 +58,16 @@ TEST(TrackMotor, MoreFrictionIsSlower)
   TrackMotor right(driver(), {0.34, 0.22, 0.05});
   EXPECT_GT(run(left, 6.0), run(right, 6.0));
 }
+
+TEST(TrackMotor, TunedDriverOvercomesUnevenTracks)
+{
+  auto l = driver(), r = driver();
+  l.min_duty = 0.15; l.start_duty = 0.28; l.start_time = 0.1;
+  r.min_duty = 0.22; r.start_duty = 0.38; r.start_time = 0.1;
+  TrackMotor left(l, {0.24, 0.15, 0.05});
+  TrackMotor right(r, {0.34, 0.22, 0.05});
+  for (const double command : {1.0, 6.0, -1.0}) {
+    EXPECT_NEAR(run(left, command), command, 1e-6);
+    EXPECT_NEAR(run(right, command), command, 1e-6);
+  }
+}

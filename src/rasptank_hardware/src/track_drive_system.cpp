@@ -4,6 +4,7 @@
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "rasptank_hardware/params.hpp"
+#include "rasptank_hardware/track_params.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 namespace rasptank_hardware
@@ -21,16 +22,11 @@ CallbackReturn TrackDriveSystem::on_init(
     return CallbackReturn::ERROR;
   }
 
-  MotorCalibration defaults;
   try {
     const auto & hw = info_.hardware_parameters;
     mock_ = param_bool(hw, "mock_hardware", false);
     gpio_chip_number_ = param_int(hw, "gpio_chip", 0);
     pwm_frequency_ = param_double(hw, "pwm_frequency", 1000.0);
-
-    defaults.max_velocity = param_double(hw, "max_wheel_velocity", defaults.max_velocity);
-    defaults.min_duty = param_double(hw, "min_duty", defaults.min_duty);
-    defaults.zero_threshold = param_double(hw, "zero_threshold", defaults.zero_threshold);
 
     tracks_.clear();
     for (const auto & joint : info_.joints) {
@@ -47,8 +43,7 @@ CallbackReturn TrackDriveSystem::on_init(
       t.pin_a = param_int(joint.parameters, "pin_a");
       t.pin_b = param_int(joint.parameters, "pin_b");
       t.pin_enable = param_int(joint.parameters, "pin_enable");
-      t.calibration = defaults;
-      t.calibration.reversed = param_bool(joint.parameters, "reversed", false);
+      t.driver = TrackMotorDriver(motor_calibration(joint.parameters));
       tracks_.push_back(t);
     }
   } catch (const std::exception & e) {
@@ -67,8 +62,13 @@ CallbackReturn TrackDriveSystem::on_init(
     return CallbackReturn::ERROR;
   }
   RCLCPP_INFO(
-    get_logger(), "%zu tracks, %s, max %.2f rad/s, min duty %.2f", tracks_.size(),
-    mock_ ? "MOCK hardware" : "L298 via lgpio", defaults.max_velocity, defaults.min_duty);
+    get_logger(), "%zu tracks, %s", tracks_.size(), mock_ ? "MOCK hardware" : "L298 via lgpio");
+  for (const auto & t : tracks_) {
+    const auto & c = t.driver.calibration();
+    RCLCPP_INFO(
+      get_logger(), "%s: max %.2f rad/s, min duty %.2f, start duty %.2f for %.2f s",
+      t.joint.c_str(), c.max_velocity, c.min_duty, c.start_duty, c.start_time);
+  }
   return CallbackReturn::SUCCESS;
 }
 
@@ -161,12 +161,12 @@ return_type TrackDriveSystem::read(const rclcpp::Time &, const rclcpp::Duration 
   return return_type::OK;
 }
 
-return_type TrackDriveSystem::write(const rclcpp::Time &, const rclcpp::Duration &)
+return_type TrackDriveSystem::write(const rclcpp::Time &, const rclcpp::Duration & period)
 {
   try {
     for (auto & t : tracks_) {
-      apply(t, velocity_to_motor_output(t.calibration, t.command));
-      t.velocity = achieved_velocity(t.calibration, t.command);
+      apply(t, t.driver.step(t.command, period.seconds()));
+      t.velocity = achieved_velocity(t.driver.calibration(), t.command);
     }
   } catch (const std::exception & e) {
     RCLCPP_ERROR(get_logger(), "motor write failed: %s", e.what());
@@ -198,6 +198,7 @@ void TrackDriveSystem::stop_all()
 {
   for (auto & t : tracks_) {
     t.velocity = 0.0;
+    t.driver.reset();
     try {
       t.output_valid = false;
       apply(t, MotorOutput{});

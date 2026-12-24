@@ -44,7 +44,7 @@ private:
     int pin_a = -1;
     int pin_b = -1;
     int pin_enable = -1;
-    MotorCalibration calibration;
+    TrackMotorDriver driver;
     double command = 0.0;
     double position = 0.0;
     double velocity = 0.0;

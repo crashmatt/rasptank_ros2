@@ -9,6 +9,7 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <depend>hardware_interface</depend>
   <depend>rasptank_hardware</depend>
   <depend>rclcpp</depend>
   <depend>sensor_msgs</depend>

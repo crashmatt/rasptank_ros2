@@ -20,7 +20,7 @@ class TrackMotor
 {
 public:
   TrackMotor(const rasptank_hardware::MotorCalibration & driver, const TrackFriction & friction)
-  : driver_(driver), friction_(friction)
+  : driver_(driver), max_velocity_(driver.max_velocity), friction_(friction)
   {
     friction_.kinetic_duty = std::clamp(friction_.kinetic_duty, 0.0, 0.99);
     friction_.static_duty = std::max(friction_.static_duty, friction_.kinetic_duty);
@@ -29,17 +29,17 @@ public:
   // command: sprocket velocity from the drive controller (rad/s). Returns the real one.
   double step(double command, double dt)
   {
-    // Same mapping as the driver on the robot, including its min_duty compensation.
-    const auto out = rasptank_hardware::velocity_to_motor_output(driver_, command);
+    // The same code as the driver on the robot, starting push included.
+    const auto out = driver_.step(command, dt);
     if (speed_ == 0.0 && out.duty <= friction_.static_duty) {
       return speed_;  // stuck
     }
-    const double target = out.direction * driver_.max_velocity *
+    const double target = out.direction * max_velocity_ *
       std::max(0.0, out.duty - friction_.kinetic_duty) / (1.0 - friction_.kinetic_duty);
     const double previous = speed_;
     speed_ += (target - speed_) * std::min(1.0, dt / friction_.time_constant);
     const bool reversed = previous * speed_ < 0.0;
-    const bool stopped = target == 0.0 && std::abs(speed_) < 0.02 * driver_.max_velocity;
+    const bool stopped = target == 0.0 && std::abs(speed_) < 0.02 * max_velocity_;
     if (reversed || stopped) {
       speed_ = 0.0;  // came to rest: stiction applies again
     }
@@ -47,7 +47,8 @@ public:
   }
 
 private:
-  rasptank_hardware::MotorCalibration driver_;
+  rasptank_hardware::TrackMotorDriver driver_;
+  double max_velocity_;
   TrackFriction friction_;
   double speed_ = 0.0;
 };

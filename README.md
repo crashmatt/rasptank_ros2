@@ -145,9 +145,11 @@ All of these are estimates or carried over, and need checking on the robot:
 - [ ] `sprocket_radius`, `track_separation` and the other dimensions in `rasptank.urdf.xacro`.
   Keep `wheel_radius`/`wheel_separation` in `controllers.yaml` in step.
 - [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
-- [ ] `min_duty`: the lowest duty at which the tracks still move.
+- [ ] Per track, in `rasptank.ros2_control.xacro`: `min_duty` (lowest duty that keeps it moving) and
+  `start_duty` (duty that reliably starts it, plus a margin). `start_time` is the length of the push.
 - [ ] `wheel_separation_multiplier`: skid-steer slip (command 360°, measure the actual turn).
-- [ ] Track stiction, per side: `static_duty` and `kinetic_duty` in `rasptank_sim/config/track_motors.yaml`.
+- [ ] The same measurements, without margin, for the simulation: `kinetic_duty` and `static_duty` in
+  `rasptank_sim/config/track_motors.yaml`.
 - [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
 - [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
 - [ ] IMU mounting: tilt the robot and check the signs on `/imu/data_raw`, then set `rpy` on `imu_joint`.

@@ -55,7 +55,9 @@ struct MotorOutput
 struct MotorCalibration
 {
   double max_velocity = 10.0;   // rad/s of the drive sprocket at 100% duty (measure!)
-  double min_duty = 0.0;        // duty at which the track just starts moving (deadband)
+  double min_duty = 0.0;        // running friction: lowest duty that keeps a moving track going
+  double start_duty = 0.0;      // stiction: duty that reliably starts a stopped track
+  double start_time = 0.0;      // s, how long to apply start_duty when starting; 0 = off
   double zero_threshold = 0.02;  // |cmd|/max_velocity below this is treated as stop
   bool reversed = false;        // motor wired backwards
 };
@@ -88,5 +90,38 @@ inline double achieved_velocity(const MotorCalibration & c, double velocity)
   const double v = std::clamp(velocity, -c.max_velocity, c.max_velocity);
   return std::abs(v) / c.max_velocity < c.zero_threshold ? 0.0 : v;
 }
+
+// Adds the starting push: at least start_duty for start_time whenever the track starts or
+// changes direction. With no encoders it can't tell if the track really moved.
+class TrackMotorDriver
+{
+public:
+  TrackMotorDriver() = default;
+  explicit TrackMotorDriver(const MotorCalibration & c)
+  : calibration_(c) {}
+
+  const MotorCalibration & calibration() const {return calibration_;}
+  void reset() {direction_ = 0;}
+
+  // Call once per control cycle; dt is the cycle time in s.
+  MotorOutput step(double velocity, double dt)
+  {
+    auto out = velocity_to_motor_output(calibration_, velocity);
+    if (out.direction != direction_) {
+      direction_ = out.direction;
+      push_left_ = calibration_.start_time;
+    }
+    if (out.direction != 0 && push_left_ > 1e-9) {
+      out.duty = std::max(out.duty, std::clamp(calibration_.start_duty, 0.0, 1.0));
+      push_left_ -= std::max(dt, 0.0);
+    }
+    return out;
+  }
+
+private:
+  MotorCalibration calibration_;
+  int direction_ = 0;
+  double push_left_ = 0.0;
+};
 
 }  // namespace rasptank_hardware

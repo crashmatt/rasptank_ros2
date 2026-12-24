@@ -32,7 +32,8 @@ controller can't tell when a command is out of date, so the robot may not stop b
 
 Each track is a belt that touches the ground along its length (Gazebo's `TrackController`), so
 turning means skidding. The `track_motors` node sits between the drive controller and the belts. It
-applies the same speed-to-duty mapping as the driver on the robot, then the friction of each side:
+runs the robot driver's own code and settings, starting push included, then applies the friction of
+each side:
 
 | `rasptank_sim/config/track_motors.yaml` | Meaning |
 |---|---|
@@ -43,6 +44,10 @@ The values are placeholders, with the right track stiffer. To measure them, put 
 ground, raise one track's duty slowly until it starts, then lower it until it stops. Ground friction
 (`track_grip`, `track_skid`) is in `rasptank.gazebo.xacro`; tune `track_skid` until a turn on the
 spot matches the robot.
+
+The driver fights this friction with its own per-track settings in `rasptank.ros2_control.xacro`:
+`min_duty` (set it to the running friction) and `start_duty` for `start_time` (a push, just above
+the stiction). They are equal on both sides until measured, so the simulated robot veers.
 
 Odometry and `/joint_states` show the commanded motion, as on the robot, which has no encoders. So
 the simulated robot veers and under-turns without the odometry noticing. The IMU does see it.

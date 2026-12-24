@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
 #include "rasptank_hardware/mapping.hpp"
+#include "rasptank_hardware/track_params.hpp"
 
 using rasptank_hardware::MotorCalibration;
 using rasptank_hardware::MotorOutput;
 using rasptank_hardware::ServoCalibration;
+using rasptank_hardware::TrackMotorDriver;
 using rasptank_hardware::achieved_velocity;
+using rasptank_hardware::motor_calibration;
 using rasptank_hardware::servo_angle_deg_to_pulse_us;
 using rasptank_hardware::velocity_to_motor_output;
 
@@ -100,4 +103,60 @@ TEST(MotorMapping, NonFiniteStops)
 {
   EXPECT_EQ(velocity_to_motor_output(track(), std::nan("")), MotorOutput{});
   EXPECT_DOUBLE_EQ(achieved_velocity(track(), std::nan("")), 0.0);
+}
+
+MotorCalibration pushed()
+{
+  auto c = track();
+  c.start_duty = 0.4;
+  c.start_time = 0.1;
+  return c;
+}
+
+TEST(StartPush, LastsForStartTimeThenRuns)
+{
+  TrackMotorDriver d(pushed());
+  for (int i = 0; i < 5; ++i) {
+    EXPECT_DOUBLE_EQ(d.step(0.5, 0.02).duty, 0.4) << i;
+  }
+  EXPECT_DOUBLE_EQ(d.step(0.5, 0.02).duty, 0.2 + 0.8 * 0.05);
+}
+
+TEST(StartPush, NeverReducesDuty)
+{
+  TrackMotorDriver d(pushed());
+  EXPECT_DOUBLE_EQ(d.step(10.0, 0.02).duty, 1.0);
+}
+
+TEST(StartPush, RepeatsAfterStopAndOnReversal)
+{
+  TrackMotorDriver d(pushed());
+  for (int i = 0; i < 10; ++i) {d.step(0.5, 0.02);}
+  EXPECT_EQ(d.step(0.0, 0.02), MotorOutput{});  // stopping is never pushed
+  EXPECT_DOUBLE_EQ(d.step(0.5, 0.02).duty, 0.4);
+  for (int i = 0; i < 10; ++i) {d.step(0.5, 0.02);}
+  const auto out = d.step(-0.5, 0.02);
+  EXPECT_EQ(out.direction, -1);
+  EXPECT_DOUBLE_EQ(out.duty, 0.4);
+}
+
+TEST(StartPush, OffByDefault)
+{
+  TrackMotorDriver d(track());
+  EXPECT_DOUBLE_EQ(d.step(0.5, 0.02).duty, 0.2 + 0.8 * 0.05);
+}
+
+TEST(TrackParams, ReadsAndValidates)
+{
+  const auto c = motor_calibration(
+    {{"max_wheel_velocity", "8"}, {"min_duty", "0.25"}, {"start_duty", "0.4"},
+      {"start_time", "0.1"}, {"reversed", "true"}});
+  EXPECT_DOUBLE_EQ(c.max_velocity, 8.0);
+  EXPECT_DOUBLE_EQ(c.min_duty, 0.25);
+  EXPECT_DOUBLE_EQ(c.start_duty, 0.4);
+  EXPECT_DOUBLE_EQ(c.start_time, 0.1);
+  EXPECT_TRUE(c.reversed);
+  EXPECT_THROW(motor_calibration({{"min_duty", "20"}}), std::invalid_argument);
+  EXPECT_THROW(motor_calibration({{"start_time", "5"}}), std::invalid_argument);
+  EXPECT_THROW(motor_calibration({{"max_wheel_velocity", "0"}}), std::invalid_argument);
 }

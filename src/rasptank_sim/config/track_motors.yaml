@@ -1,12 +1,9 @@
 # How the simulated tracks respond to the motors. PLACEHOLDERS: measure on the robot.
 track_motors:
   ros__parameters:
-    # Keep in step with TrackDrive in rasptank.ros2_control.xacro and sprocket_radius in the URDF.
-    driver:
-      max_wheel_velocity: 10.0
-      min_duty: 0.20
-      zero_threshold: 0.02
-    sprocket_radius: 0.022
+    # The driver's own settings (min_duty, start_duty, ...) are read from the robot model:
+    # rasptank_description/urdf/rasptank.ros2_control.xacro. These are the tracks themselves.
+    sprocket_radius: 0.022  # as in rasptank.urdf.xacro
 
     # static_duty:  raise the duty from 0 until the stopped track starts moving.
     # kinetic_duty: from moving, lower the duty until it stops.

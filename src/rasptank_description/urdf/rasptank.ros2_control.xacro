@@ -28,7 +28,9 @@
     </joint>
   </xacro:macro>
 
-  <xacro:macro name="track_joint" params="name pin_a pin_b pin_enable reversed">
+  <xacro:macro name="track_joint" params="name pin_a pin_b pin_enable reversed
+                                           min_duty start_duty start_time
+                                           max_wheel_velocity:=10.0 zero_threshold:=0.02">
     <joint name="${name}">
       <command_interface name="velocity"/>
       <state_interface name="position"/>
@@ -37,14 +39,29 @@
       <param name="pin_b">${pin_b}</param>
       <param name="pin_enable">${pin_enable}</param>
       <param name="reversed">${reversed}</param>
+      <param name="max_wheel_velocity">${max_wheel_velocity}</param>
+      <param name="min_duty">${min_duty}</param>
+      <param name="start_duty">${start_duty}</param>
+      <param name="start_time">${start_time}</param>
+      <param name="zero_threshold">${zero_threshold}</param>
     </joint>
   </xacro:macro>
 
   <!-- Shared by the real hardware and the simulation. -->
   <xacro:macro name="track_joints">
-    <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot. -->
-    <xacro:track_joint name="left_track_joint" pin_a="26" pin_b="21" pin_enable="4" reversed="true"/>
-    <xacro:track_joint name="right_track_joint" pin_a="27" pin_b="18" pin_enable="17" reversed="true"/>
+    <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot.
+
+         The tracks have different stiction, so each has its own settings. MEASURE per track:
+           min_duty    lowest duty that keeps a moving track going
+           start_duty  duty that reliably starts a stopped track, plus a margin
+           start_time  how long to apply start_duty at each start, in s (0 = off, max 0.5)
+           max_wheel_velocity  (default 10.0) sprocket rad/s at full duty: time a straight run,
+                               (distance / time) / sprocket_radius
+         Both sides are equal until measured. -->
+    <xacro:track_joint name="left_track_joint" pin_a="26" pin_b="21" pin_enable="4" reversed="true"
+                       min_duty="0.20" start_duty="0.40" start_time="0.10"/>
+    <xacro:track_joint name="right_track_joint" pin_a="27" pin_b="18" pin_enable="17" reversed="true"
+                       min_duty="0.20" start_duty="0.40" start_time="0.10"/>
   </xacro:macro>
 
   <xacro:macro name="servo_joints">
@@ -94,12 +111,6 @@
         <param name="mock_hardware">${use_mock_hardware}</param>
         <param name="gpio_chip">${gpio_chip}</param>
         <param name="pwm_frequency">1000</param>
-        <!-- Sprocket speed at 100% duty. MEASURE: time a straight run at full duty,
-             max_wheel_velocity = (distance / time) / sprocket_radius. -->
-        <param name="max_wheel_velocity">10.0</param>
-        <!-- Duty at which the tracks just start to move. MEASURE. -->
-        <param name="min_duty">0.20</param>
-        <param name="zero_threshold">0.02</param>
       </hardware>
       <xacro:track_joints/>
     </ros2_control>
