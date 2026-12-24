@@ -76,13 +76,15 @@ rate and JPEG quality are in `config/camera.yaml`.
   warning is logged, so code that relies on it must check the age of the last message.
 - Soft, thin or angled objects may not echo. Don't rely on it alone to avoid obstacles.
 - Mock hardware always reports 1 m. It is not simulated in Gazebo.
+- `tools/install_services.sh` makes it start at power-up on the Pi. `bringup.launch.py` then uses that
+  one instead of starting its own, also with mock hardware.
 
 ## Status display
 
 `status_display.py` shows the robot's address, Wi-Fi signal, whether the robot software is running, the
 ultrasonic distance and warnings (low supply voltage, hot processor) on the 128x64 display. It runs as a
 service from power-up, separate from `bringup.launch.py`: install it on the Pi with
-`tools/install_display_service.sh`. After changing `ROS_DOMAIN_ID`, run that again.
+`tools/install_services.sh`. After changing `ROS_DOMAIN_ID`, run that again.
 
 It shares the I2C bus with the IMU and servos, so it comes last: it sends only what changed, in small
 pieces with pauses between them.
@@ -200,7 +202,7 @@ The image is headless (no RViz). It runs as your user, so build output stays you
    source install/setup.bash
    ```
 4. Build libcamera for the camera, about 10 minutes: `tools/build_libcamera_pi.sh`.
-5. Optional, status on the display from power-up: `tools/install_display_service.sh`.
+5. Optional, start the status display and ultrasonic sensor at power-up: `tools/install_services.sh`.
 6. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
    RViz and teleop run on the PC. Both machines need the same `ROS_DOMAIN_ID` and the same network.
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.

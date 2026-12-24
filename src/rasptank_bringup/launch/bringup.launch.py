@@ -6,6 +6,8 @@ On the Pi:                ros2 launch rasptank_bringup bringup.launch.py rviz:=f
 Drive:  ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 Arm:    ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 """
+import subprocess
+
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, RegisterEventHandler
 from launch.conditions import IfCondition, UnlessCondition
@@ -23,6 +25,16 @@ CONTROLLERS = [
     'gripper_controller',
     'camera_tilt_controller',
 ]
+
+
+def ultrasonic_service_on():
+    """Whether the service from tools/install_services.sh runs. Only one program can use the pins."""
+    try:
+        state = subprocess.run(['systemctl', 'is-active', 'rasptank-ultrasonic'],
+                               capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return state in ('active', 'activating')
 
 
 def generate_launch_description():
@@ -85,8 +97,10 @@ def generate_launch_description():
                               default_value=NotSubstitution(
                                   OrSubstitution(use_mock_hardware, use_sim)),
                               description='Start the Pi camera. Default: only on real hardware'),
-        DeclareLaunchArgument('use_ultrasonic', default_value=NotSubstitution(use_sim),
-                              description='Start the ultrasonic rangefinder. Default: not in simulation'),
+        DeclareLaunchArgument('use_ultrasonic',
+                              default_value='false' if ultrasonic_service_on() else NotSubstitution(use_sim),
+                              description='Start the ultrasonic rangefinder. Default: not in simulation, '
+                                          'or when its service already runs'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
 
         SetParameter('use_sim_time', use_sim),

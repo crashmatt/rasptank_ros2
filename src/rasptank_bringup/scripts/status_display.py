@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shows the robot's status on its 128x64 SSD1306 display.
 
-Runs as a service from power-up (tools/install_display_service.sh), so it also works when the robot
+Runs as a service from power-up (tools/install_services.sh), so it also works when the robot
 software isn't running.
 
 The display shares its I2C bus with the IMU and servos, so it only gets what they leave over: just the
