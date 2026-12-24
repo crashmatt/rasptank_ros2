@@ -73,6 +73,10 @@ class Checker(Node):
                              capture_output=True, text=True, timeout=20).stdout
         rows = re.findall(r'\[\s*(-?[\d.e-]+)\s+(-?[\d.e-]+)\s+(-?[\d.e-]+)\s*\]', out)
         (x, y, z), (roll, pitch, yaw) = [[float(v) for v in r] for r in rows[:2]]
+        # The clock stood still while waiting for gz. Catch up, or the next run() ends too early.
+        catch_up = time.monotonic() + 0.2
+        while time.monotonic() < catch_up:
+            rclpy.spin_once(self, timeout_sec=0.01)
         return x, y, z, roll, pitch, yaw
 
     def odom(self):
@@ -141,7 +145,7 @@ def main():
 
     oyaw, n.gyro_yaw = n.odom()[2], 0.0
     n.run(2, vx=0.0, wz=1.2)
-    n.run(1.5)
+    n.run(1.5, vx=0.0)  # stop at once, so the angle doesn't include the command timeout
     bias_after = n.last['/imu/gyro_bias'].vector.z
     x3, y3, _, _, _, yaw3 = n.true_pose()
     turn, odom_turn = wrap(yaw3 - yaw2), wrap(n.odom()[2] - oyaw)

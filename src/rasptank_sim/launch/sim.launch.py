@@ -8,8 +8,9 @@ Drive (use_sim_time is needed, or the drive controller misjudges the command's a
         --ros-args -p stamped:=true -p use_sim_time:=true
 """
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
-from launch.substitutions import IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
+from launch.substitutions import (
+    EnvironmentVariable, IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -28,6 +29,10 @@ def generate_launch_description():
                               description='true: for calibrate_tracks.py (see bringup)'),
         DeclareLaunchArgument('world', default_value=PathJoinSubstitution(
             [FindPackageShare('rasptank_sim'), 'worlds', 'arena.sdf'])),
+
+        # Keep Gazebo's own traffic on this machine. Otherwise it goes out through the network card,
+        # where a firewall such as ufw blocks it and nothing finds the simulator.
+        SetEnvironmentVariable('GZ_IP', EnvironmentVariable('GZ_IP', default_value='127.0.0.1')),
 
         IncludeLaunchDescription(
             PathJoinSubstitution([FindPackageShare('ros_gz_sim'), 'launch', 'gz_sim.launch.py']),
