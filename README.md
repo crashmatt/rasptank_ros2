@@ -20,6 +20,7 @@ Open `rasptank_ros2.code-workspace` in VS Code to get all three side by side.
 | `rasptank_description` | URDF/xacro model, `ros2_control` hardware description, RViz configs, `display.launch.py` |
 | `rasptank_hardware` | C++ `ros2_control` plugins: `TrackDriveSystem` (L298 via lgpio) and `Pca9685ServoSystem` (PCA9685 via i2c-dev). Both have a mock mode. |
 | `rasptank_bringup` | `bringup.launch.py` and `config/controllers.yaml` |
+| `rasptank_imu` | Python sensor node for MPU6050 IMU: publishes `sensor_msgs/Imu` with online gyro calibration, supports mock mode |
 
 Controllers:
 
@@ -117,10 +118,9 @@ All of these are estimates or carried over, and need checking on the robot:
 
 ## Roadmap
 
-1. ✅ Model, hardware plugins with mock mode, controllers, teleop (this commit)
-2. Real hardware bring-up on the Pi
-3. Sensor nodes: MPU6050 → `sensor_msgs/Imu` (port `pi_robot` calibration) + `imu_filter_madgwick`;
-   ultrasonic → `sensor_msgs/Range`; IR line sensor
+1. ✅ Model, hardware plugins with mock mode, controllers, teleop
+2. ✅ Sensor nodes: MPU6050 → `sensor_msgs/Imu` with online calibration (rasptank_imu)
+3. Downstream AHRS filter: `imu_filter_madgwick`; ultrasonic → `sensor_msgs/Range`; IR line sensor
 4. Camera (`camera_ros`), then vision nodes ported from `pi_robot/image_process`
 5. Odometry: `robot_localization` EKF (IMU + optical flow from `pi_robot/tools/optical_flow.py`)
 6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
