@@ -253,12 +253,13 @@
     <origin xyz="${base_length/2} 0 ${base_height/2}"/>
   </joint>
 
-  <!-- CHECK mounting: set rpy so imu_link has x forward, y left, z up as REP-103. -->
+  <!-- Measured on the robot: the MPU6050's x axis points backwards and its board is not quite
+       flat. imu_link follows the chip's own axes, so /imu/data_raw has x back, y right, z up. -->
   <link name="imu_link"/>
   <joint name="imu_joint" type="fixed">
     <parent link="base_link"/>
     <child link="imu_link"/>
-    <origin xyz="0 0 ${base_height/2}"/>
+    <origin xyz="0 0 ${base_height/2}" rpy="${radians(-1.4)} ${radians(-4.0)} ${pi}"/>
   </joint>
 
   <link name="line_sensor_link"/>

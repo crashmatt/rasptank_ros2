@@ -183,8 +183,10 @@ All of these are estimates or carried over, and need checking on the robot:
 - [ ] Track friction, per side: run `calibrate_tracks.py` (below) and copy in the values it prints.
 - [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
 - [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
-- [ ] IMU mounting: tilt the robot and check the signs on `/imu/data_raw`, then set `rpy` on `imu_joint`.
-- [ ] Accelerometer `accel_offset_*` and `accel_scale_*` in `rasptank.ros2_control.xacro`: rest the robot
+- [x] IMU mounting: measured by tilting the robot. The chip faces backwards (x back, y right, z up), and
+  `rpy` on `imu_joint` accounts for it. Repeat if the board is moved.
+- [ ] Accelerometer `accel_offset_*` and `accel_scale_*` in `rasptank.ros2_control.xacro`: the offsets are a
+  first estimate from three poses, and the scales are not measured. To do it fully, rest the robot
   with each axis up, then down. `offset = (up + down) / 2`, `scale = 9.80665 / ((up - down) / 2)`.
 - [ ] Servo `center_offset_us` trims (carried from `pi_robot`, currently 0).
 
@@ -210,7 +212,7 @@ driving straight needs. If the robot jumps off at low speed, lower `min_duty` on
 ## Roadmap
 
 1. ✅ Model, hardware plugins with mock mode, controllers, teleop
-2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (mock only, not yet run on the robot)
+2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (sensor driver checked on the robot, filters in mock and simulation only)
 3. Ultrasonic → `sensor_msgs/Range`; IR line sensor
 4. Camera (`camera_ros`), then vision nodes ported from `pi_robot/image_process`
 5. Odometry: ✅ `robot_localization` EKF with tracks + gyro. Next, add optical flow (from `pi_robot/tools/optical_flow.py`)

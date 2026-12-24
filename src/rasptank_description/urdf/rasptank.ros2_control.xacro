@@ -141,10 +141,11 @@
           <param name="gyro_range_dps">500</param>
           <!-- Below half the 50 Hz control rate, so vibration doesn't alias. -->
           <param name="dlpf_hz">20</param>
-          <!-- MEASURE: corrected = (measured - offset) * scale. Offsets in m/s^2. -->
-          <param name="accel_offset_x">0.0</param>
-          <param name="accel_offset_y">0.0</param>
-          <param name="accel_offset_z">0.0</param>
+          <!-- corrected = (measured - offset) * scale. Offsets in m/s^2, estimated on the robot from
+               three poses (flat, nose up, left side up). Scales not measured. -->
+          <param name="accel_offset_x">0.42</param>
+          <param name="accel_offset_y">-0.12</param>
+          <param name="accel_offset_z">0.32</param>
           <param name="accel_scale_x">1.0</param>
           <param name="accel_scale_y">1.0</param>
           <param name="accel_scale_z">1.0</param>
