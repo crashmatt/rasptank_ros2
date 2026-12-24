@@ -8,6 +8,7 @@ import math
 import re
 import subprocess
 import sys
+import time
 
 from builtin_interfaces.msg import Duration
 from geometry_msgs.msg import TwistStamped, Vector3Stamped
@@ -37,10 +38,12 @@ class Checker(Node):
         self.imu_time = None
         self.failures = 0
         for topic, kind in (('/diff_drive_controller/odom', Odometry), ('/joint_states', JointState),
-                            ('/imu/gyro_bias', Vector3Stamped), ('/imu/data_raw', Imu)):
+                            ('/imu/gyro_bias', Vector3Stamped), ('/imu/data_raw', Imu),
+                            ('/odometry/filtered', Odometry)):
             self.create_subscription(
                 kind, topic, lambda m, t=topic: self.last.__setitem__(t, m), 10)
         self.create_subscription(Imu, '/imu/data', self.on_imu, 10)
+        self.inputs = {s.topic_name for s in self.subscriptions} - {'/clock', '/parameter_events'}
         self.cmd = self.create_publisher(TwistStamped, '/cmd_vel', 10)
         self.arm = self.create_publisher(JointTrajectory, '/arm_controller/joint_trajectory', 10)
 
@@ -76,6 +79,15 @@ class Checker(Node):
         p = self.last['/diff_drive_controller/odom'].pose.pose
         return p.position.x, p.position.y, yaw_of(p.orientation)
 
+    def check_position(self, when, start):
+        """Compare the filtered odometry with the true pose, both relative to the start."""
+        x, y, _, _, _, yaw = self.true_pose()
+        p = self.last['/odometry/filtered'].pose.pose
+        off = math.hypot(p.position.x - (x - start[0]), p.position.y - (y - start[1]))
+        self.check(f'{when}, filtered odometry position error', off, 0.0, 0.06)
+        self.check(f'{when}, filtered odometry heading error',
+                   wrap(yaw_of(p.orientation) - (yaw - start[5])), 0.0, 0.1)
+
     def check(self, name, value, target, tolerance):
         ok = abs(value - target) <= tolerance
         self.failures += not ok
@@ -87,13 +99,18 @@ def main():
     rclpy.init()
     n = Checker()
     print('waiting for the simulation...', flush=True)
-    while len(n.last) < 5 or n.now() == 0.0:
+    give_up = time.monotonic() + 40
+    while len(n.last) < len(n.inputs) or n.now() == 0.0:
+        if time.monotonic() > give_up:
+            print('FAIL  nothing received on:', *sorted(n.inputs - set(n.last)))
+            return 1
         rclpy.spin_once(n, timeout_sec=0.1)
 
     holding = 'heading_hold' in n.get_node_names()
     print(f'heading hold is {"on" if holding else "off"}', flush=True)
     n.run(12)  # let the gyro bias settle
-    x0, y0, z0, roll, pitch, yaw0 = n.true_pose()
+    start = n.true_pose()
+    x0, y0, z0, roll, pitch, yaw0 = start
     n.check('rests on the ground, z', z0, 0.0, 0.003)
     n.check('level, roll', roll, 0.0, 0.02)
     n.check('level, pitch', pitch, 0.0, 0.02)
@@ -117,6 +134,7 @@ def main():
     if holding:
         n.check('straight, holds heading', veer, 0.0, 0.05)
     print(f'INFO  straight, veers {math.degrees(veer):.1f} deg (+ left, - right)')
+    n.check_position('straight', start)
     n.run(1)
     x2, y2, _, _, _, yaw2 = n.true_pose()
     n.check('stopped after command timeout, creep', math.hypot(x2 - x1, y2 - y1), 0.0, 0.002)
@@ -136,11 +154,21 @@ def main():
     print(f'INFO  turn, true {math.degrees(turn):.0f} deg, odometry {math.degrees(odom_turn):.0f} '
           f'deg, centre moved {1000 * math.hypot(x3 - x2, y3 - y2):.0f} mm')
 
+    n.check_position('turn', start)
     n.run(3, vx=0.02)
     n.run(1.5)
     x4, y4, _, _, _, yaw4 = n.true_pose()
     print(f'INFO  crawl at 0.02 m/s for 3 s: moved {1000 * math.hypot(x4 - x3, y4 - y3):.0f} mm, '
           f'turned {math.degrees(wrap(yaw4 - yaw3)):.0f} deg', flush=True)
+
+    n.run(4, vx=0.15, wz=0.4)
+    n.run(1.5)
+    n.check_position('after a curve', start)
+    p = n.last['/diff_drive_controller/odom'].pose.pose
+    x5, y5, _, _, _, yaw5 = n.true_pose()
+    off = math.hypot(p.position.x - (x5 - x0), p.position.y - (y5 - y0))
+    print(f'INFO  for comparison, tracks alone are now off by {1000 * off:.0f} mm and '
+          f'{math.degrees(wrap(yaw_of(p.orientation) - (yaw5 - yaw0))):.0f} deg', flush=True)
 
     msg = JointTrajectory(joint_names=list(ARM), points=[JointTrajectoryPoint(
         positions=list(ARM.values()), time_from_start=Duration(sec=2))])

@@ -10,7 +10,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import (
-    AndSubstitution, Command, LaunchConfiguration, NotSubstitution, OrSubstitution,
+    AndSubstitution, Command, IfElseSubstitution, LaunchConfiguration, NotSubstitution,
     PathJoinSubstitution)
 from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
@@ -32,11 +32,11 @@ def generate_launch_description():
     use_imu = LaunchConfiguration('use_imu')
     use_sim = LaunchConfiguration('use_sim')
     raw_track_duty = LaunchConfiguration('raw_track_duty')
-    # Needs an IMU that sees the robot turn, which the mock one doesn't, and would disturb the
-    # track calibration.
+    # These need an IMU that sees the robot turn, which the mock one doesn't.
+    use_ekf = AndSubstitution(use_imu, NotSubstitution(use_mock_hardware))
     heading_hold = AndSubstitution(
-        AndSubstitution(LaunchConfiguration('heading_hold'), use_imu),
-        NotSubstitution(OrSubstitution(raw_track_duty, use_mock_hardware)))
+        AndSubstitution(LaunchConfiguration('heading_hold'), use_ekf),
+        NotSubstitution(raw_track_duty))  # it would disturb the track calibration
     controllers_file = PathJoinSubstitution([bringup_pkg, 'config', 'controllers.yaml'])
     robot_description = ParameterValue(
         Command([
@@ -94,14 +94,11 @@ def generate_launch_description():
              condition=IfCondition(heading_hold),
              output='screen'),
         Node(package='controller_manager', executable='spawner',
-             arguments=['diff_drive_controller', '--controller-manager', '/controller_manager'],
-             condition=IfCondition(heading_hold),
-             output='screen'),
-        Node(package='controller_manager', executable='spawner',
              arguments=['diff_drive_controller', '--controller-manager', '/controller_manager',
-                        '--controller-ros-args',
-                        '-r /diff_drive_controller/cmd_vel:=/cmd_vel'],
-             condition=UnlessCondition(heading_hold),
+                        # With "=", or the spawner takes -p for an option of its own.
+                        ['--controller-ros-args=-r /diff_drive_controller/cmd_vel:=', IfElseSubstitution(
+                            heading_hold, '/diff_drive_controller/cmd_vel', '/cmd_vel')],
+                        ['--controller-ros-args=-p enable_odom_tf:=', IfElseSubstitution(use_ekf, 'false', 'true')]],
              output='screen'),
 
         # IMU: raw data -> gyro bias removed (learned while the tracks are stopped) -> roll/pitch.
@@ -124,6 +121,13 @@ def generate_launch_description():
              remappings=[('imu/data_raw', '/imu/data_unbiased'),
                          ('imu/data', '/imu/data')],
              condition=IfCondition(use_imu),
+             output='screen'),
+
+        # Track speed + gyro -> /odometry/filtered and TF odom -> base_footprint.
+        # Without it, the drive controller publishes that TF from the tracks alone.
+        Node(package='robot_localization', executable='ekf_node', name='ekf_odom',
+             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'ekf.yaml'])],
+             condition=IfCondition(use_ekf),
              output='screen'),
 
         Node(package='rviz2', executable='rviz2',

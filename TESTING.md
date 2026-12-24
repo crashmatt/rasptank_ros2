@@ -53,9 +53,10 @@ The driver fights this friction with its own per-track settings in `rasptank.ros
 the stiction). They are equal on both sides until measured, so without `heading_hold` the simulated
 robot veers.
 
-Odometry and `/joint_states` show the commanded motion, as on the robot, which has no encoders. So
-it does not notice veering or under-turning, nor that `heading_hold` is correcting them. The IMU does.
-Launch with `heading_hold:=false` to see the robot without that correction.
+Track odometry (`/diff_drive_controller/odom`) and `/joint_states` show the commanded motion, as on the
+robot, which has no encoders. So track odometry does not notice veering or under-turning, nor that
+`heading_hold` is correcting them. The IMU does, and so does `/odometry/filtered`, which combines the
+two. Launch with `heading_hold:=false` to see the robot without that correction.
 
 ### Automatic check
 

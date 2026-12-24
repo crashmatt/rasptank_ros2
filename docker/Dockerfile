@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-ros2-controllers \
       ros-jazzy-imu-processors \
       ros-jazzy-imu-filter-madgwick \
+      ros-jazzy-robot-localization \
       ros-jazzy-xacro \
       ros-jazzy-robot-state-publisher \
       ros-jazzy-ament-cmake-gtest \

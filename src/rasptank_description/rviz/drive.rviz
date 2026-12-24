@@ -21,13 +21,22 @@ Visualization Manager:
       Name: TF
       Enabled: false
     - Class: rviz_default_plugins/Odometry
-      Name: Odometry
+      Name: Odometry (tracks + gyro)
       Enabled: true
+      Topic:
+        Value: /odometry/filtered
+      Keep: 200
+      Shape:
+        Value: Arrow
+    - Class: rviz_default_plugins/Odometry
+      Name: Odometry (tracks only)
+      Enabled: false
       Topic:
         Value: /diff_drive_controller/odom
       Keep: 200
       Shape:
         Value: Arrow
+        Color: 160; 160; 160
   Enabled: true
   Global Options:
     Fixed Frame: odom

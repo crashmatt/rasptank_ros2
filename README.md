@@ -27,7 +27,7 @@ Controllers:
 
 | Controller | Joints | Interface |
 |---|---|---|
-| `diff_drive_controller` | `left_track_joint`, `right_track_joint` | `/cmd_vel` (`geometry_msgs/TwistStamped`) → `/diff_drive_controller/odom` + TF `odom→base_footprint` |
+| `diff_drive_controller` | `left_track_joint`, `right_track_joint` | `/cmd_vel` (`geometry_msgs/TwistStamped`) → `/diff_drive_controller/odom` (tracks only) |
 | `arm_controller` | `shoulder_pan_joint`, `shoulder_lift_joint`, `wrist_flex_joint` | `FollowJointTrajectory` action |
 | `gripper_controller` | `gripper_joint` | `FollowJointTrajectory` action |
 | `camera_tilt_controller` | `camera_tilt_joint` | `FollowJointTrajectory` action |
@@ -111,8 +111,17 @@ uneven or slipping tracks. Tune the tracks first (`calibrate_tracks.py`); this h
 - It holds the heading while driving, not while stopped, and starts afresh after each stop.
 - Without fresh IMU data commands pass through uncorrected, with a warning.
 - It is off with mock hardware, whose IMU does not follow the motion.
-- **Wheel odometry now includes the corrections**, so its heading is not the robot's true heading. Use
-  the IMU for heading until the EKF (roadmap step 5) combines the two.
+
+## Odometry
+
+Use `/odometry/filtered`, or the TF `odom → base_footprint`. They come from a `robot_localization` EKF
+(`rasptank_bringup/config/ekf.yaml`) that takes speed from the tracks and turn rate from the gyro.
+
+- `/diff_drive_controller/odom` only adds up the motor commands, heading corrections included, so its
+  heading is wrong. It is an input to the EKF, not something to navigate by.
+- Distance still comes from commanded speed: a slipping or blocked track goes unnoticed. Optical flow
+  (roadmap step 5) should fix that. Heading drifts slowly, as there is no compass.
+- With mock hardware or `use_imu:=false` there is no EKF, and the drive controller publishes the TF.
 
 ## Simulate in Gazebo
 
@@ -192,7 +201,7 @@ driving straight needs. If the robot jumps off at low speed, lower `min_duty` on
 2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (mock only, not yet run on the robot)
 3. Ultrasonic → `sensor_msgs/Range`; IR line sensor
 4. Camera (`camera_ros`), then vision nodes ported from `pi_robot/image_process`
-5. Odometry: `robot_localization` EKF (IMU + optical flow from `pi_robot/tools/optical_flow.py`)
+5. Odometry: ✅ `robot_localization` EKF with tracks + gyro. Next, add optical flow (from `pi_robot/tools/optical_flow.py`)
 6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
 
 ## Notes

@@ -1,0 +1,28 @@
+# robot_localization: fuses track speed and gyro into /odometry/filtered and the TF
+# odom -> base_footprint. Used whenever there is a real or simulated IMU.
+#
+# Each *_config lists what to use from that input:
+#   x, y, z,  roll, pitch, yaw,  vx, vy, vz,  vroll, vpitch, vyaw,  ax, ay, az
+ekf_odom:
+  ros__parameters:
+    frequency: 50.0
+    two_d_mode: true
+    publish_tf: true
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # Tracks: forward speed, and vy = 0 (the robot can't drive sideways). Their turn rate is only a
+    # fallback for when the IMU stops: its variance in controllers.yaml (0.2) is 500 times the
+    # gyro's (0.0004), so normally it hardly counts.
+    odom0: /diff_drive_controller/odom
+    odom0_config: [false, false, false, false, false, false,
+                   true, true, false, false, false, true,
+                   false, false, false]
+
+    # Gyro: turn rate. Not yaw, which is only this same rate integrated, and not acceleration,
+    # which drifts too much on this sensor to help.
+    imu0: /imu/data
+    imu0_config: [false, false, false, false, false, false,
+                  false, false, false, false, false, true,
+                  false, false, false]
