@@ -90,6 +90,8 @@ def main():
     while len(n.last) < 5 or n.now() == 0.0:
         rclpy.spin_once(n, timeout_sec=0.1)
 
+    holding = 'heading_hold' in n.get_node_names()
+    print(f'heading hold is {"on" if holding else "off"}', flush=True)
     n.run(12)  # let the gyro bias settle
     x0, y0, z0, roll, pitch, yaw0 = n.true_pose()
     n.check('rests on the ground, z', z0, 0.0, 0.003)
@@ -112,6 +114,8 @@ def main():
     n.check('straight, true vs odometry distance',
             math.hypot(x1 - x0, y1 - y0), odom_distance, 0.2 * odom_distance)
     n.check('straight, IMU vs true heading', n.gyro_yaw, veer, 0.06)
+    if holding:
+        n.check('straight, holds heading', veer, 0.0, 0.05)
     print(f'INFO  straight, veers {math.degrees(veer):.1f} deg (+ left, - right)')
     n.run(1)
     x2, y2, _, _, _, yaw2 = n.true_pose()
@@ -124,7 +128,10 @@ def main():
     x3, y3, _, _, _, yaw3 = n.true_pose()
     turn, odom_turn = wrap(yaw3 - yaw2), wrap(n.odom()[2] - oyaw)
     n.check('turn, IMU vs true', n.gyro_yaw, turn, 0.08)
-    n.check('turn, direction and rough size, true/odometry', turn / odom_turn, 0.7, 0.45)
+    if holding:
+        n.check('turn, true vs commanded', turn, 2.4, 0.2)
+    else:
+        n.check('turn, direction and rough size, true/odometry', turn / odom_turn, 0.7, 0.45)
     n.check('gyro bias not disturbed by driving', bias_after, bias, 0.01)
     print(f'INFO  turn, true {math.degrees(turn):.0f} deg, odometry {math.degrees(odom_turn):.0f} '
           f'deg, centre moved {1000 * math.hypot(x3 - x2, y3 - y2):.0f} mm')

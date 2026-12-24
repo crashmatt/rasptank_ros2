@@ -9,7 +9,9 @@ Arm:    ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition, UnlessCondition
-from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    AndSubstitution, Command, LaunchConfiguration, NotSubstitution, OrSubstitution,
+    PathJoinSubstitution)
 from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -29,6 +31,12 @@ def generate_launch_description():
     use_mock_hardware = LaunchConfiguration('use_mock_hardware')
     use_imu = LaunchConfiguration('use_imu')
     use_sim = LaunchConfiguration('use_sim')
+    raw_track_duty = LaunchConfiguration('raw_track_duty')
+    # Needs an IMU that sees the robot turn, which the mock one doesn't, and would disturb the
+    # track calibration.
+    heading_hold = AndSubstitution(
+        AndSubstitution(LaunchConfiguration('heading_hold'), use_imu),
+        NotSubstitution(OrSubstitution(raw_track_duty, use_mock_hardware)))
     controllers_file = PathJoinSubstitution([bringup_pkg, 'config', 'controllers.yaml'])
     robot_description = ParameterValue(
         Command([
@@ -37,7 +45,7 @@ def generate_launch_description():
             ' gpio_chip:=', LaunchConfiguration('gpio_chip'),
             ' use_imu:=', use_imu,
             ' use_sim:=', use_sim,
-            ' raw_track_duty:=', LaunchConfiguration('raw_track_duty'),
+            ' raw_track_duty:=', raw_track_duty,
             ' controllers_file:=', controllers_file,
         ]),
         value_type=str)
@@ -51,6 +59,9 @@ def generate_launch_description():
                               description='gpiochip number for the motor pins'),
         DeclareLaunchArgument('use_imu', default_value='true',
                               description='false: run without the MPU6050'),
+        DeclareLaunchArgument('heading_hold', default_value='true',
+                              description='Correct veering and under-turning with the IMU '
+                                          '(always off with mock hardware)'),
         DeclareLaunchArgument('raw_track_duty', default_value='false',
                               description='true: no friction compensation, for calibrate_tracks.py'),
         DeclareLaunchArgument('use_sim', default_value='false',
@@ -73,11 +84,24 @@ def generate_launch_description():
              arguments=CONTROLLERS + ['--controller-manager', '/controller_manager'],
              output='screen'),
 
-        # Drive controller listens on /cmd_vel (geometry_msgs/TwistStamped).
+        # Commands arrive on /cmd_vel (geometry_msgs/TwistStamped). They go through heading_hold,
+        # or straight to the drive controller when that is off.
+        Node(package='rasptank_control', executable='heading_hold', name='heading_hold',
+             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'heading_hold.yaml'])],
+             remappings=[('cmd_vel', '/cmd_vel'),
+                         ('cmd_vel_out', '/diff_drive_controller/cmd_vel'),
+                         ('imu', '/imu/data')],
+             condition=IfCondition(heading_hold),
+             output='screen'),
+        Node(package='controller_manager', executable='spawner',
+             arguments=['diff_drive_controller', '--controller-manager', '/controller_manager'],
+             condition=IfCondition(heading_hold),
+             output='screen'),
         Node(package='controller_manager', executable='spawner',
              arguments=['diff_drive_controller', '--controller-manager', '/controller_manager',
                         '--controller-ros-args',
                         '-r /diff_drive_controller/cmd_vel:=/cmd_vel'],
+             condition=UnlessCondition(heading_hold),
              output='screen'),
 
         # IMU: raw data -> gyro bias removed (learned while the tracks are stopped) -> roll/pitch.

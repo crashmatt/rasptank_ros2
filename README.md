@@ -19,6 +19,7 @@ Open `rasptank_ros2.code-workspace` in VS Code to get all three side by side.
 |---|---|
 | `rasptank_description` | URDF/xacro model, `ros2_control` hardware description, RViz configs, `display.launch.py` |
 | `rasptank_hardware` | C++ `ros2_control` plugins: `TrackDriveSystem` (L298 via lgpio), `Pca9685ServoSystem` (PCA9685 via i2c-dev) and `Mpu6050Sensor` (MPU6050 via i2c-dev). All have a mock mode. |
+| `rasptank_control` | `heading_hold`: corrects veering and under-turning with the IMU |
 | `rasptank_sim` | Gazebo simulation: `sim.launch.py`, a test arena and an automatic check. PC only. |
 | `rasptank_bringup` | `bringup.launch.py`, `config/controllers.yaml` and `config/imu.yaml` |
 
@@ -99,6 +100,19 @@ ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 ```
 
 Just the model with joint sliders: `ros2 launch rasptank_description display.launch.py`.
+
+## Heading hold
+
+`/cmd_vel` goes through the `heading_hold` node, which compares the commanded turn rate with the gyro
+and corrects the difference. So the robot drives straight and turns by the commanded amount despite
+uneven or slipping tracks. Tune the tracks first (`calibrate_tracks.py`); this handles what is left.
+
+- Settings: `rasptank_bringup/config/heading_hold.yaml`. Turn it off with `heading_hold:=false`.
+- It holds the heading while driving, not while stopped, and starts afresh after each stop.
+- Without fresh IMU data commands pass through uncorrected, with a warning.
+- It is off with mock hardware, whose IMU does not follow the motion.
+- **Wheel odometry now includes the corrections**, so its heading is not the robot's true heading. Use
+  the IMU for heading until the EKF (roadmap step 5) combines the two.
 
 ## Simulate in Gazebo
 

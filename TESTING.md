@@ -50,10 +50,12 @@ spot matches the robot.
 
 The driver fights this friction with its own per-track settings in `rasptank.ros2_control.xacro`:
 `min_duty` (set it to the running friction) and `start_duty` for `start_time` (a push, just above
-the stiction). They are equal on both sides until measured, so the simulated robot veers.
+the stiction). They are equal on both sides until measured, so without `heading_hold` the simulated
+robot veers.
 
 Odometry and `/joint_states` show the commanded motion, as on the robot, which has no encoders. So
-the simulated robot veers and under-turns without the odometry noticing. The IMU does see it.
+it does not notice veering or under-turning, nor that `heading_hold` is correcting them. The IMU does.
+Launch with `heading_hold:=false` to see the robot without that correction.
 
 ### Automatic check
 

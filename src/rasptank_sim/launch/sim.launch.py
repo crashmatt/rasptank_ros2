@@ -22,6 +22,8 @@ def generate_launch_description():
                               description='Show the Gazebo window and RViz'),
         DeclareLaunchArgument('ideal_tracks', default_value='false',
                               description='true: no stiction, belts run at the commanded speed'),
+        DeclareLaunchArgument('heading_hold', default_value='true',
+                              description='Correct veering and under-turning with the IMU'),
         DeclareLaunchArgument('raw_track_duty', default_value='false',
                               description='true: for calibrate_tracks.py (see bringup)'),
         DeclareLaunchArgument('world', default_value=PathJoinSubstitution(
@@ -55,5 +57,6 @@ def generate_launch_description():
             PathJoinSubstitution(
                 [FindPackageShare('rasptank_bringup'), 'launch', 'bringup.launch.py']),
             launch_arguments={'use_sim': 'true', 'rviz': gui,
+                              'heading_hold': LaunchConfiguration('heading_hold'),
                               'raw_track_duty': LaunchConfiguration('raw_track_duty')}.items()),
     ])

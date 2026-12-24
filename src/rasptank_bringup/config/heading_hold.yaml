@@ -1,0 +1,9 @@
+# IMU heading correction: /cmd_vel -> heading_hold -> /diff_drive_controller/cmd_vel
+heading_hold:
+  ros__parameters:
+    kp: 0.4               # on turn-rate error. Lower it if the robot twitches.
+    ki: 2.0               # on heading error. Lower it if the robot weaves.
+    max_correction: 0.8   # rad/s
+    max_acceleration: 4.0  # rad/s^2, as angular.z.max_acceleration in controllers.yaml
+    command_timeout: 0.5  # s, as cmd_vel_timeout in controllers.yaml
+    imu_timeout: 0.2      # s without IMU data before commands pass through uncorrected

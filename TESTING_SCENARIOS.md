@@ -14,7 +14,8 @@ ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/TwistStamped \
 Stop with Ctrl+C after a few seconds.
 
 - `/diff_drive_controller/odom` position x increases at 0.15 m/s (the limit is 0.20).
-- Simulation: the robot veers towards its stiffer track. Odometry does not show this.
+- Simulation: the robot stays within a few degrees of straight. With `heading_hold:=false` it veers
+  towards its stiffer track, and odometry does not show this.
 - The robot stops within about a second of the last command.
 
 ## 2. Turn on the spot
@@ -22,8 +23,7 @@ Stop with Ctrl+C after a few seconds.
 As above with `twist: {angular: {z: 0.5}}`.
 
 - It turns left (counter-clockwise from above).
-- Simulation: at this speed the stiffer track may not start at all, so the robot pivots round it.
-  Try 1.2 rad/s to get both tracks moving.
+- Simulation: it turns by about the commanded amount. With `heading_hold:=false` it falls short.
 
 ## 3. Arm, gripper and camera
 
