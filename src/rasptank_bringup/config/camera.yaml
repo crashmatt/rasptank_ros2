@@ -1,0 +1,17 @@
+# Pi camera (OV5647) through camera_ros.
+# Over Wi-Fi use /camera/image_raw/compressed: the uncompressed image is far too big.
+camera:
+  ros__parameters:
+    camera: 0
+    role: viewfinder
+    format: RGB888                         # libcamera's name for ROS bgr8
+    width: 640
+    height: 480
+    FrameDurationLimits: [66667, 66667]    # us per frame: 15 frames per second
+    jpeg_quality: 70
+    # White balance "indoor" (3000-5000 K, adapts within that). "Auto" (0) goes too low in a warm-lit
+    # room and turns white walls blue. For daylight outdoors use 5.
+    AwbMode: 4
+    # Brightness in a dim room is limited by the frame time: 100000 (10 per second) is brighter,
+    # with more motion blur. ExposureValue can't help there.
+    frame_id: camera_optical_frame

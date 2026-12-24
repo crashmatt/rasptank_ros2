@@ -54,6 +54,18 @@ Gyro bias is learned only while the drive odometry is zero, and held while drivi
 If the MPU6050 doesn't respond at startup, the whole control node stops with an error, tracks and arm
 included. Use `use_imu:=false` to run without it.
 
+## Camera
+
+`bringup.launch.py` starts the Pi camera on real hardware (`use_camera:=false` turns it off). Size, frame
+rate and JPEG quality are in `config/camera.yaml`.
+
+- **Over Wi-Fi, use `/camera/image_raw/compressed`.** `/camera/image_raw` is only practical on the Pi.
+- The Pi needs its own build of libcamera (step 4 below). Without it the camera is found but sends no images.
+- White balance is set for indoor light. See `AwbMode` in the same file for daylight.
+- If no images reach the PC, check its firewall: `ufw` blocks ROS traffic from the robot unless allowed,
+  e.g. `sudo ufw allow from <robot address> proto udp`.
+- The lens is not calibrated yet, so `/camera/camera_info` holds no calibration.
+
 ## PC setup (Ubuntu 24.04)
 
 Install ROS 2 Jazzy natively (desktop, for RViz and rqt):
@@ -149,7 +161,7 @@ The image is headless (no RViz). It runs as your user, so build output stays you
 
 1. Flash **Ubuntu Server 24.04 64-bit** (Raspberry Pi Imager). A spare SD card keeps the old setup intact.
 2. Enable I2C (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`), then
-   `sudo apt install i2c-tools && sudo usermod -aG dialout,i2c $USER`, and log out and back in.
+   `sudo apt install i2c-tools && sudo usermod -aG dialout,i2c,video $USER`, and log out and back in.
    `dialout` owns `/dev/gpiochip0`; installing `i2c-tools` creates the `i2c` group and gives it
    `/dev/i2c-1`. Check with `ls -l` if access is refused.
 3. Add the ROS apt source as in "PC setup", but install `ros-jazzy-ros-base` (no desktop needed) with
@@ -165,7 +177,8 @@ The image is headless (no RViz). It runs as your user, so build output stays you
    colcon build --symlink-install --packages-skip rasptank_sim
    source install/setup.bash
    ```
-4. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
+4. Build libcamera for the camera, about 10 minutes: `tools/build_libcamera_pi.sh`.
+5. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
    RViz and teleop run on the PC. Both machines need the same `ROS_DOMAIN_ID` and the same network.
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
 
@@ -216,7 +229,7 @@ driving straight needs. If the robot jumps off at low speed, lower `min_duty` on
 1. ✅ Model, hardware plugins with mock mode, controllers, teleop
 2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (sensor driver checked on the robot, filters in mock and simulation only)
 3. Ultrasonic → `sensor_msgs/Range`; IR line sensor
-4. Camera (`camera_ros`), then vision nodes ported from `pi_robot/image_process`
+4. ✅ Camera (`camera_ros`). Next, calibrate the lens, then vision nodes ported from `pi_robot/image_process`
 5. Odometry: ✅ `robot_localization` EKF with tracks + gyro. Next, add optical flow (from `pi_robot/tools/optical_flow.py`)
 6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
 

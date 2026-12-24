@@ -10,8 +10,8 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import (
-    AndSubstitution, Command, IfElseSubstitution, LaunchConfiguration, NotSubstitution,
-    PathJoinSubstitution)
+    AndSubstitution, Command, EnvironmentVariable, IfElseSubstitution, LaunchConfiguration,
+    NotSubstitution, OrSubstitution, PathJoinSubstitution)
 from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -66,6 +66,10 @@ def generate_launch_description():
                               description='true: no friction compensation, for calibrate_tracks.py'),
         DeclareLaunchArgument('use_sim', default_value='false',
                               description='Set by rasptank_sim: Gazebo runs the controllers'),
+        DeclareLaunchArgument('use_camera',
+                              default_value=NotSubstitution(
+                                  OrSubstitution(use_mock_hardware, use_sim)),
+                              description='Start the Pi camera. Default: only on real hardware'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
 
         SetParameter('use_sim_time', use_sim),
@@ -128,6 +132,15 @@ def generate_launch_description():
         Node(package='robot_localization', executable='ekf_node', name='ekf_odom',
              parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'ekf.yaml'])],
              condition=IfCondition(use_ekf),
+             output='screen'),
+
+        # Prefers the libcamera built by tools/build_libcamera_pi.sh over the packaged one.
+        Node(package='camera_ros', executable='camera_node', name='camera',
+             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'camera.yaml'])],
+             additional_env={'LD_LIBRARY_PATH': [
+                 EnvironmentVariable('HOME'), '/libcamera_rpi/lib:',
+                 EnvironmentVariable('LD_LIBRARY_PATH', default_value='')]},
+             condition=IfCondition(LaunchConfiguration('use_camera')),
              output='screen'),
 
         Node(package='rviz2', executable='rviz2',
