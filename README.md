@@ -150,9 +150,19 @@ The image is headless (no RViz). It runs as your user, so build output stays you
 1. Flash **Ubuntu Server 24.04 64-bit** (Raspberry Pi Imager). A spare SD card keeps the old setup intact.
 2. Enable I2C (`dtparam=i2c_arm=on` in `/boot/firmware/config.txt`), then
    `sudo usermod -aG dialout,i2c,gpio $USER` (create the `gpio` group with a udev rule if missing).
-3. Install `ros-jazzy-ros-base` (no desktop needed) plus `liblgpio-dev`, then build without the simulation:
-   `rosdep install --from-paths src/rasptank_{hardware,description,bringup} --ignore-src -y` and
-   `colcon build --symlink-install --packages-skip rasptank_sim`.
+3. Add the ROS apt source as in "PC setup", but install `ros-jazzy-ros-base` (no desktop needed) with
+   `python3-colcon-common-extensions python3-rosdep liblgpio-dev git`, and run
+   `sudo rosdep init && rosdep update`. Then get and build the code, without the simulation and the
+   PC-only GUI tools:
+
+   ```bash
+   git clone https://github.com/crashmatt/rasptank_ros2.git && cd rasptank_ros2
+   source /opt/ros/jazzy/setup.bash
+   rosdep install --from-paths src/rasptank_{hardware,control,description,bringup} --ignore-src -y \
+     --skip-keys "rviz2 joint_state_publisher_gui rqt_joint_trajectory_controller"
+   colcon build --symlink-install --packages-skip rasptank_sim
+   source install/setup.bash
+   ```
 4. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
    RViz and teleop run on the PC. Both machines need the same `ROS_DOMAIN_ID` and the same network.
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
