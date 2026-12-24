@@ -1,9 +1,0 @@
-# IMU node default parameters
-imu_node:
-  ros__parameters:
-    frame_id: "imu_link"
-    use_mock_hardware: false
-    publish_rate: 100.0
-    accel_range: "4G"      # 2G, 4G, 8G, or 16G
-    gyro_range: "500DEG"   # 250DEG, 500DEG, 1000DEG, or 2000DEG
-    filter_bandwidth: "42Hz"  # 256Hz, 188Hz, 98Hz, 42Hz, 20Hz, 10Hz, or 5Hz

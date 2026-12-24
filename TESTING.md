@@ -30,13 +30,7 @@ This starts:
 - Differential drive controller
 - RViz for visualization
 
-### 3. Launch the IMU sensor in mock mode (in another terminal)
-```bash
-source install/setup.bash
-ros2 launch rasptank_imu imu.launch.py use_mock_hardware:=true
-```
-
-### 4. Test teleop (in another terminal)
+### 3. Test teleop (in another terminal)
 ```bash
 source install/setup.bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
@@ -82,21 +76,19 @@ Slide the joint controllers to move the arm. Visual should update in both Gazebo
 
 ### C. Test IMU sensor
 
-**Terminal 3:** Launch IMU
+The IMU chain starts with bringup. In another terminal:
 ```bash
-ros2 launch rasptank_imu imu.launch.py use_mock_hardware:=true
+ros2 topic echo /imu/gyro_bias
+ros2 topic echo /imu/data
 ```
 
-**Terminal 4:** Monitor IMU data
-```bash
-ros2 topic echo /imu/data --rate 10
-```
-
-You should see rotating gravity vectors (mock data simulating a rotating robot).
+Mock data is a level, stationary robot with a fixed gyro bias of (0.01, -0.02, 0.03) rad/s.
+`/imu/gyro_bias` should settle on those values within about 10 s. The mock IMU does not follow
+the drive commands.
 
 ### D. Full system test with teleop
 
-Run all four terminals from Quick Start above. Control with keyboard:
+Run all three terminals from Quick Start above. Control with keyboard:
 - **i** = forward
 - **,** = backward  
 - **j** = turn left
@@ -185,20 +177,13 @@ In RViz menu:
 2. Add display (bottom left) → TF (to see frames)
 3. Set Fixed Frame to `odom` or `base_footprint`
 
-### IMU data looks wrong in mock mode
-Mock mode generates a rotating gravity vector. This is intentional for testing.
-Accelerometer should:
-- Always have magnitude ~9.81 m/s² (gravity)
-- Rotate as the simulated body rotates
-- Gyro should show angular velocity around Z axis
-
 ## Performance Expectations
 
 | Metric | Value |
 |--------|-------|
 | Gazebo FPS | 60+ (depends on graphics) |
 | Simulation speed | 1x real-time (can be faster/slower) |
-| IMU publish rate | 100 Hz (mock) |
+| IMU publish rate | 50 Hz |
 | Odometry rate | 50 Hz (via diff_drive_controller) |
 | Arm update rate | 10 Hz (servo rate limit) |
 
@@ -212,12 +197,11 @@ Once virtual testing is working:
    - Launch with `use_mock_hardware:=false`
 
 2. **Sensor integration:**
-   - Replace mock IMU with real pigpio driver
+   - Check the IMU on the robot (see README calibration list)
    - Add ultrasonic rangefinder sensor node
    - Add IR line sensor for line-following
 
 3. **Advanced features:**
-   - Add imu_filter_madgwick for AHRS
    - Implement robot_localization EKF
    - Add navigation stack (Nav2)
 

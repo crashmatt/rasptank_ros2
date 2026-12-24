@@ -9,4 +9,9 @@
          base_class_type="hardware_interface::SystemInterface">
     <description>Hobby servos on a PCA9685 over Linux i2c-dev. Position command, open-loop state.</description>
   </class>
+  <class name="rasptank_hardware/Mpu6050Sensor"
+         type="rasptank_hardware::Mpu6050Sensor"
+         base_class_type="hardware_interface::SensorInterface">
+    <description>MPU6050 accelerometer and gyro over Linux i2c-dev. Raw SI units, no bias removal.</description>
+  </class>
 </library>

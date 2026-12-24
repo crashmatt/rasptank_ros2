@@ -11,6 +11,7 @@
 
   <xacro:arg name="use_mock_hardware" default="false"/>
   <xacro:arg name="gpio_chip" default="0"/>
+  <xacro:arg name="use_imu" default="true"/>
 
   <!-- ===== dimensions (m) - MEASURE ===== -->
   <xacro:property name="base_length" value="0.200"/>
@@ -199,6 +200,7 @@
     <origin xyz="${base_length/2} 0 ${base_height/2}"/>
   </joint>
 
+  <!-- CHECK mounting: set rpy so imu_link has x forward, y left, z up as REP-103. -->
   <link name="imu_link"/>
   <joint name="imu_joint" type="fixed">
     <parent link="base_link"/>
@@ -216,6 +218,7 @@
   <!-- ===== ros2_control ===== -->
   <xacro:include filename="$(find rasptank_description)/urdf/rasptank.ros2_control.xacro"/>
   <xacro:rasptank_ros2_control use_mock_hardware="$(arg use_mock_hardware)"
-                               gpio_chip="$(arg gpio_chip)"/>
+                               gpio_chip="$(arg gpio_chip)"
+                               use_imu="$(arg use_imu)"/>
 
 </robot>

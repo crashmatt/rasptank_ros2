@@ -27,21 +27,26 @@ def generate_launch_description():
     bringup_pkg = FindPackageShare('rasptank_bringup')
 
     use_mock_hardware = LaunchConfiguration('use_mock_hardware')
+    use_imu = LaunchConfiguration('use_imu')
     robot_description = ParameterValue(
         Command([
             'xacro ', PathJoinSubstitution([description_pkg, 'urdf', 'rasptank.urdf.xacro']),
             ' use_mock_hardware:=', use_mock_hardware,
             ' gpio_chip:=', LaunchConfiguration('gpio_chip'),
+            ' use_imu:=', use_imu,
         ]),
         value_type=str)
 
     controllers_file = PathJoinSubstitution([bringup_pkg, 'config', 'controllers.yaml'])
+    imu_file = PathJoinSubstitution([bringup_pkg, 'config', 'imu.yaml'])
 
     return LaunchDescription([
         DeclareLaunchArgument('use_mock_hardware', default_value='false',
                               description='true: no GPIO/I2C, runs anywhere'),
         DeclareLaunchArgument('gpio_chip', default_value='0',
                               description='gpiochip number for the motor pins'),
+        DeclareLaunchArgument('use_imu', default_value='true',
+                              description='false: run without the MPU6050'),
         DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
 
         Node(package='robot_state_publisher', executable='robot_state_publisher',
@@ -62,6 +67,28 @@ def generate_launch_description():
              arguments=['diff_drive_controller', '--controller-manager', '/controller_manager',
                         '--controller-ros-args',
                         '-r /diff_drive_controller/cmd_vel:=/cmd_vel'],
+             output='screen'),
+
+        # IMU: raw data -> gyro bias removed (learned while the tracks are stopped) -> roll/pitch.
+        Node(package='controller_manager', executable='spawner',
+             arguments=['imu_sensor_broadcaster', '--controller-manager', '/controller_manager',
+                        '--controller-ros-args',
+                        '-r /imu_sensor_broadcaster/imu:=/imu/data_raw'],
+             condition=IfCondition(use_imu),
+             output='screen'),
+        Node(package='imu_processors', executable='imu_bias_remover_node',
+             name='imu_bias_remover', parameters=[imu_file],
+             remappings=[('imu', '/imu/data_raw'),
+                         ('odom', '/diff_drive_controller/odom'),
+                         ('imu_biased', '/imu/data_unbiased'),
+                         ('bias', '/imu/gyro_bias')],
+             condition=IfCondition(use_imu),
+             output='screen'),
+        Node(package='imu_filter_madgwick', executable='imu_filter_madgwick_node',
+             name='imu_filter_madgwick', parameters=[imu_file],
+             remappings=[('imu/data_raw', '/imu/data_unbiased'),
+                         ('imu/data', '/imu/data')],
+             condition=IfCondition(use_imu),
              output='screen'),
 
         Node(package='rviz2', executable='rviz2',

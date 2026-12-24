@@ -1,0 +1,22 @@
+# IMU processing for the RaspTank Pro. The data flows:
+#   imu_sensor_broadcaster -> /imu/data_raw -> imu_bias_remover -> /imu/data_unbiased
+#     -> imu_filter_madgwick -> /imu/data
+
+# Learns gyro bias while the drive odometry is zero (tracks stopped), holds it while driving.
+# While stopped the published angular velocity is exactly 0.
+imu_bias_remover:
+  ros__parameters:
+    use_odom: true
+    use_cmd_vel: false       # odometry also covers the ramp-down and the cmd_vel timeout
+    odom_threshold: 0.001    # m/s and rad/s
+    accumulator_alpha: 0.01  # about a 2 s time constant at 50 Hz
+
+# Adds roll and pitch from gravity. Yaw is integrated gyro only, so it drifts.
+imu_filter_madgwick:
+  ros__parameters:
+    use_mag: false
+    publish_tf: false
+    world_frame: enu
+    gain: 0.1
+    zeta: 0.0                # bias is already removed
+    orientation_stddev: 0.05

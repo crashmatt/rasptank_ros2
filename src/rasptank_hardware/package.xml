@@ -3,7 +3,7 @@
 <package format="3">
   <name>rasptank_hardware</name>
   <version>0.1.0</version>
-  <description>ros2_control hardware plugins for the Adeept RaspTank Pro: L298 track motors (lgpio) and PCA9685 servos (i2c-dev), each with a mock mode.</description>
+  <description>ros2_control hardware plugins for the Adeept RaspTank Pro: L298 track motors (lgpio), PCA9685 servos and MPU6050 IMU (i2c-dev), each with a mock mode.</description>
   <maintainer email="noreply@example.com">crashmatt</maintainer>
   <license>MIT</license>
 

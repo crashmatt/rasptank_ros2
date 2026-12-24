@@ -19,6 +19,8 @@ find_library(LGPIO_LIBRARY lgpio)
 
 add_library(${PROJECT_NAME} SHARED
   src/gpio_chip.cpp
+  src/mpu6050.cpp
+  src/mpu6050_sensor.cpp
   src/pca9685.cpp
   src/track_drive_system.cpp
   src/pca9685_servo_system.cpp
@@ -54,6 +56,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_mapping test/test_mapping.cpp)
   target_include_directories(test_mapping PRIVATE include)
+  ament_add_gtest(test_mpu6050 test/test_mpu6050.cpp)
+  target_include_directories(test_mpu6050 PRIVATE include)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)

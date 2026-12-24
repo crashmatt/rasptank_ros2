@@ -40,7 +40,7 @@
     </joint>
   </xacro:macro>
 
-  <xacro:macro name="rasptank_ros2_control" params="use_mock_hardware gpio_chip">
+  <xacro:macro name="rasptank_ros2_control" params="use_mock_hardware gpio_chip use_imu">
 
     <ros2_control name="TrackDrive" type="system">
       <hardware>
@@ -76,6 +76,40 @@
       <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
       <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45" reset="-20"/>
     </ros2_control>
+
+    <xacro:if value="${use_imu}">
+      <ros2_control name="Imu" type="sensor">
+        <hardware>
+          <plugin>rasptank_hardware/Mpu6050Sensor</plugin>
+          <param name="mock_hardware">${use_mock_hardware}</param>
+          <param name="i2c_device">/dev/i2c-1</param>
+          <param name="i2c_address">0x68</param>
+          <param name="accel_range_g">4</param>
+          <param name="gyro_range_dps">500</param>
+          <!-- Below half the 50 Hz control rate, so vibration doesn't alias. -->
+          <param name="dlpf_hz">20</param>
+          <!-- MEASURE: corrected = (measured - offset) * scale. Offsets in m/s^2. -->
+          <param name="accel_offset_x">0.0</param>
+          <param name="accel_offset_y">0.0</param>
+          <param name="accel_offset_z">0.0</param>
+          <param name="accel_scale_x">1.0</param>
+          <param name="accel_scale_y">1.0</param>
+          <param name="accel_scale_z">1.0</param>
+        </hardware>
+        <sensor name="imu">
+          <state_interface name="orientation.x"/>
+          <state_interface name="orientation.y"/>
+          <state_interface name="orientation.z"/>
+          <state_interface name="orientation.w"/>
+          <state_interface name="angular_velocity.x"/>
+          <state_interface name="angular_velocity.y"/>
+          <state_interface name="angular_velocity.z"/>
+          <state_interface name="linear_acceleration.x"/>
+          <state_interface name="linear_acceleration.y"/>
+          <state_interface name="linear_acceleration.z"/>
+        </sensor>
+      </ros2_control>
+    </xacro:if>
 
   </xacro:macro>
 </robot>

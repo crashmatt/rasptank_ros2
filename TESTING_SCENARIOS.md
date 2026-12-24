@@ -151,50 +151,20 @@ GUI shows sliders for:
 
 ## Scenario 4: IMU Sensor Test
 
-**Objective:** Verify IMU publishes realistic data in mock mode
+**Objective:** Verify the IMU chain and gyro bias removal in mock mode
 
-### Setup
+Start bringup with mock hardware, leave the robot stopped for 10 s, then check:
 
 ```bash
-# Terminals 1-2: Keep Gazebo and bringup
-
-# Terminal 3: Launch IMU
-./test_virtual.sh imu
-
-# Terminal 4: Monitor IMU data
-ros2 topic echo /imu/data --rate 20
+ros2 topic hz /imu/data          # 50 Hz
+ros2 topic echo /imu/data_raw    # gyro (0.01, -0.02, 0.03) rad/s, accel z 9.81 m/s^2
+ros2 topic echo /imu/gyro_bias   # settles on the raw gyro values
 ```
 
-### Expected Results (Mock Mode)
+Drive with teleop and watch `/imu/gyro_bias`.
 
-- `/imu/data_raw` - Unfiltered measurements
-- `/imu/data` - Gyro-calibrated measurements
-
-Data should show:
-1. **Gravity vector rotating:** Accelerometer magnitude always ~9.81 m/s²
-2. **Angular velocity:** Small gyro drift that settles over time
-3. **Timestamps:** Incrementing from start time
-4. **Covariance:** Non-zero for both linear_acceleration and angular_velocity
-
-### Test Procedure
-
-Watch raw gyro data:
-```bash
-ros2 topic echo /imu/data_raw.angular_velocity --rate 10
-```
-
-Should show small noise around [0, 0, 0] with occasional settling updates.
-
-### Validation
-
-✅ **Pass if:**
-- Accel magnitude 9.5-10.1 m/s² (normal gravity variation)
-- Gyro biases converge (gyro_bias values become stable)
-- No NaN or Inf values
-
-❌ **Fail if:**
-- Accel magnitude > 15 or < 5 (broken math)
-- Gyro drift unbounded (gets larger each second)
+✅ **Pass if:** the bias settles, holds while driving, and `/imu/data` angular velocity stays near 0
+(the mock IMU does not follow the drive commands).
 
 ---
 
@@ -209,11 +179,10 @@ Should show small noise around [0, 0, 0] with occasional settling updates.
 ./test_virtual.sh all
 ```
 
-This opens 4 windows:
+This opens 3 windows:
 1. Gazebo (simulation physics)
-2. RViz (visualization + ROS2 stack)
-3. IMU sensor (mock mode)
-4. Teleop keyboard
+2. Bringup (controllers, IMU and RViz)
+3. Teleop (keyboard control)
 
 ### Test Sequence
 
@@ -260,49 +229,6 @@ This opens 4 windows:
 
 ---
 
-## Scenario 6: Sensor Noise and Calibration
-
-**Objective:** Verify IMU calibration handles noise correctly
-
-### Setup
-
-```bash
-./test_virtual.sh imu
-
-# Monitor calibration in separate terminal
-ros2 topic echo /imu/data --rate 20
-```
-
-### Expected Behavior
-
-**First 50 samples (settling detection):**
-- Gyro standard deviation high
-- Biases not yet converged
-
-**After 50 samples (settled):**
-- Gyro standard deviation < 0.2 deg/s
-- Biases converge to small values
-- Calibrated gyro very close to [0, 0, 0]
-
-### Test Procedure
-
-Watch the debug output:
-```bash
-ros2 launch rasptank_imu imu.launch.py use_mock_hardware:=true \
-  --rclpy-log-level DEBUG 2>&1 | grep Accel
-```
-
-Should show decreasing `accel_magnitude_error` as settling occurs.
-
-### Validation
-
-✅ **Pass if:**
-- Magnitude error < 0.1g after settling
-- Gyro biases stable (not drifting)
-- Calibrated data better than raw
-
----
-
 ## Performance Benchmarks
 
 | Metric | Target | Acceptable |
@@ -341,14 +267,6 @@ Check the hardware status:
 ros2 service call /controller_manager/list_controllers std_srvs/Empty
 ```
 If empty, check bringup logs for errors.
-
-### Issue: "IMU data looks wrong"
-**Solution:**
-Verify mock mode is active:
-```bash
-ros2 param get /imu_node use_mock_hardware
-```
-Should output `true`.
 
 ### Issue: "Robot clips through ground"
 **Solution:**

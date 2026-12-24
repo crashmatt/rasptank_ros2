@@ -28,10 +28,6 @@ case "$MODE" in
         echo "⚙️  Launching robot stack with mock hardware..."
         ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true rviz:=true
         ;;
-    imu)
-        echo "📊 Launching IMU sensor (mock mode)..."
-        ros2 launch rasptank_imu imu.launch.py use_mock_hardware:=true
-        ;;
     teleop)
         echo "🎮 Launching teleop (i/j/k/l to drive)..."
         ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
@@ -39,11 +35,10 @@ case "$MODE" in
     all)
         echo "🤖 Full virtual testing setup"
         echo ""
-        echo "This will launch 4 windows. Close any to exit all."
+        echo "This will launch 3 windows. Close any to exit all."
         echo "  1. Gazebo simulation"
         echo "  2. Robot stack (RViz)"
-        echo "  3. IMU sensor"
-        echo "  4. Teleop keyboard control (i/j/k/l)"
+        echo "  3. Teleop keyboard control (i/j/k/l)"
         echo ""
         
         # Check if xterm is available
@@ -59,9 +54,6 @@ case "$MODE" in
         xterm -e "cd ${WORKSPACE_DIR} && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true rviz:=true" &
         sleep 2
         
-        xterm -e "cd ${WORKSPACE_DIR} && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch rasptank_imu imu.launch.py use_mock_hardware:=true" &
-        sleep 2
-        
         xterm -e "cd ${WORKSPACE_DIR} && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true" &
         
         wait
@@ -71,8 +63,7 @@ case "$MODE" in
         echo ""
         echo "Modes:"
         echo "  gazebo   - Start Gazebo simulation only"
-        echo "  bringup  - Start robot stack with mock hardware (RViz)"
-        echo "  imu      - Start IMU sensor node (mock mode)"
+        echo "  bringup  - Start robot stack with mock hardware, IMU included (RViz)"
         echo "  teleop   - Start keyboard teleop (i/j/k/l)"
         echo "  all      - Launch everything in separate windows (default)"
         echo ""

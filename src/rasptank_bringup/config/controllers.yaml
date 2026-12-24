@@ -13,6 +13,8 @@ controller_manager:
       type: joint_trajectory_controller/JointTrajectoryController
     camera_tilt_controller:
       type: joint_trajectory_controller/JointTrajectoryController
+    imu_sensor_broadcaster:
+      type: imu_sensor_broadcaster/IMUSensorBroadcaster
 
 diff_drive_controller:
   ros__parameters:
@@ -32,7 +34,7 @@ diff_drive_controller:
     odom_frame_id: odom
     base_frame_id: base_footprint
     enable_odom_tf: true  # turn off once robot_localization fuses the IMU
-    publish_rate: 20.0
+    publish_rate: 50.0  # imu_bias_remover needs to see motion start promptly
     pose_covariance_diagonal: [0.05, 0.05, 1000000.0, 1000000.0, 1000000.0, 0.2]
     twist_covariance_diagonal: [0.05, 0.05, 1000000.0, 1000000.0, 1000000.0, 0.2]
 
@@ -74,3 +76,13 @@ camera_tilt_controller:
     command_interfaces: [position]
     state_interfaces: [position]
     state_publish_rate: 25.0
+
+imu_sensor_broadcaster:
+  ros__parameters:
+    sensor_name: imu
+    frame_id: imu_link
+    # -1: this message carries no orientation (sensor_msgs/Imu convention).
+    static_covariance_orientation: [-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    # Estimates, well above the datasheet noise to allow for track vibration. MEASURE.
+    static_covariance_angular_velocity: [0.0004, 0.0, 0.0, 0.0, 0.0004, 0.0, 0.0, 0.0, 0.0004]
+    static_covariance_linear_acceleration: [0.04, 0.0, 0.0, 0.0, 0.04, 0.0, 0.0, 0.0, 0.04]

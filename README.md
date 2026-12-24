@@ -18,9 +18,8 @@ Open `rasptank_ros2.code-workspace` in VS Code to get all three side by side.
 | Package | Contents |
 |---|---|
 | `rasptank_description` | URDF/xacro model, `ros2_control` hardware description, RViz configs, `display.launch.py` |
-| `rasptank_hardware` | C++ `ros2_control` plugins: `TrackDriveSystem` (L298 via lgpio) and `Pca9685ServoSystem` (PCA9685 via i2c-dev). Both have a mock mode. |
-| `rasptank_bringup` | `bringup.launch.py` and `config/controllers.yaml` |
-| `rasptank_imu` | Python sensor node for MPU6050 IMU: publishes `sensor_msgs/Imu` with online gyro calibration, supports mock mode |
+| `rasptank_hardware` | C++ `ros2_control` plugins: `TrackDriveSystem` (L298 via lgpio), `Pca9685ServoSystem` (PCA9685 via i2c-dev) and `Mpu6050Sensor` (MPU6050 via i2c-dev). All have a mock mode. |
+| `rasptank_bringup` | `bringup.launch.py`, `config/controllers.yaml` and `config/imu.yaml` |
 
 Controllers:
 
@@ -31,6 +30,27 @@ Controllers:
 | `gripper_controller` | `gripper_joint` | `FollowJointTrajectory` action |
 | `camera_tilt_controller` | `camera_tilt_joint` | `FollowJointTrajectory` action |
 | `joint_state_broadcaster` | all | `/joint_states` |
+| `imu_sensor_broadcaster` | `imu` sensor | `/imu/data_raw` (`sensor_msgs/Imu`) |
+
+## IMU
+
+`bringup.launch.py` starts the whole chain. Only the driver is ours; the rest are standard packages.
+
+| Topic | From | Contents |
+|---|---|---|
+| `/imu/data_raw` | `Mpu6050Sensor` + `imu_sensor_broadcaster` | Accelerometer and gyro as measured |
+| `/imu/data_unbiased` | `imu_processors` bias remover | Gyro bias removed |
+| `/imu/gyro_bias` | `imu_processors` bias remover | Current bias estimate |
+| `/imu/data` | `imu_filter_madgwick` | Roll and pitch added. Yaw drifts (no magnetometer) |
+
+Gyro bias is learned only while the drive odometry is zero, and held while driving:
+
+- **Leave the robot still for about 10 s after launch**, so the bias settles before the first drive.
+- While the tracks are stopped the published angular velocity is exactly 0, so turning the robot
+  by hand is not seen, and is learned as bias. Let it settle again afterwards.
+
+If the MPU6050 doesn't respond at startup, the whole control node stops with an error, tracks and arm
+included. Use `use_imu:=false` to run without it.
 
 ## PC setup (Ubuntu 24.04)
 
@@ -114,13 +134,16 @@ All of these are estimates or carried over, and need checking on the robot:
 - [ ] `wheel_separation_multiplier`: skid-steer slip (command 360°, measure the actual turn).
 - [ ] Track direction: if forward drives backwards, flip `reversed` for that joint.
 - [ ] Arm zero pose and link lengths: compare the RViz model with the robot at 0°.
+- [ ] IMU mounting: tilt the robot and check the signs on `/imu/data_raw`, then set `rpy` on `imu_joint`.
+- [ ] Accelerometer `accel_offset_*` and `accel_scale_*` in `rasptank.ros2_control.xacro`: rest the robot
+  with each axis up, then down. `offset = (up + down) / 2`, `scale = 9.80665 / ((up - down) / 2)`.
 - [ ] Servo `center_offset_us` trims (carried from `pi_robot`, currently 0).
 
 ## Roadmap
 
 1. ✅ Model, hardware plugins with mock mode, controllers, teleop
-2. ✅ Sensor nodes: MPU6050 → `sensor_msgs/Imu` with online calibration (rasptank_imu)
-3. Downstream AHRS filter: `imu_filter_madgwick`; ultrasonic → `sensor_msgs/Range`; IR line sensor
+2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (mock only, not yet run on the robot)
+3. Ultrasonic → `sensor_msgs/Range`; IR line sensor
 4. Camera (`camera_ros`), then vision nodes ported from `pi_robot/image_process`
 5. Odometry: `robot_localization` EKF (IMU + optical flow from `pi_robot/tools/optical_flow.py`)
 6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
