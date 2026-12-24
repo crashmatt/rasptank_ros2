@@ -16,7 +16,8 @@ public:
   Pca9685(const Pca9685 &) = delete;
   Pca9685 & operator=(const Pca9685 &) = delete;
 
-  // Opens e.g. "/dev/i2c-1" at address 0x40 and initialises the chip. Throws std::runtime_error.
+  // Opens e.g. "/dev/i2c-1" at address 0x40 and initialises the chip for 50 Hz. Outputs already
+  // running at 50 Hz keep running. Throws std::runtime_error.
   void open(const std::string & device, int address);
   void close();
   bool is_open() const {return fd_ >= 0;}

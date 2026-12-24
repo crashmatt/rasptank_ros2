@@ -60,7 +60,6 @@ void Pca9685::open(const std::string & device, int address)
   const uint8_t mode = read_reg(MODE1);
   write_reg(MODE1, mode & ~SLEEP);  // wake
   settle();
-  all_off();
   set_frequency(50.0);
 }
 
@@ -76,14 +75,18 @@ void Pca9685::set_frequency(double hz)
 {
   const int prescale =
     std::clamp(static_cast<int>(std::lround(OSC_HZ / (4096.0 * hz)) - 1), 3, 255);
-  const uint8_t mode = read_reg(MODE1) & ~RESTART;
-  write_reg(MODE1, mode | SLEEP);  // prescale can only be set while asleep
-  write_reg(PRESCALE, static_cast<uint8_t>(prescale));
-  write_reg(MODE1, mode);
-  settle();
-  write_reg(MODE1, mode | RESTART);
   frequency_ = (OSC_HZ / 4096.0) / (prescale + 1);
   period_us_ = 1'000'000.0 / frequency_;
+  const uint8_t mode = read_reg(MODE1) & ~RESTART;
+  if (read_reg(PRESCALE) == prescale && !(mode & SLEEP)) {
+    return;  // already running at this frequency: don't interrupt servos that are holding
+  }
+  all_off();  // pulses set at another frequency would come out at the wrong width
+  write_reg(MODE1, mode | SLEEP);  // prescale can only be set while asleep
+  write_reg(PRESCALE, static_cast<uint8_t>(prescale));
+  write_reg(MODE1, mode & ~SLEEP);
+  settle();
+  write_reg(MODE1, (mode & ~SLEEP) | RESTART);
 }
 
 void Pca9685::set_pulse_width_us(int channel, double us)

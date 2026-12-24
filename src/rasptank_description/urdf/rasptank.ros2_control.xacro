@@ -67,11 +67,12 @@
   </xacro:macro>
 
   <xacro:macro name="servo_joints">
+    <!-- Started one by one in this order, each at mid-travel (0 deg). -->
+    <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45"/>
+    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
+    <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="-20" max_limit="45" direction="-1"/>
     <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="-63" max_limit="63"/>
     <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="-63" max_limit="45"/>
-    <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="-20" max_limit="45" direction="-1"/>
-    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
-    <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45" reset="-20"/>
   </xacro:macro>
 
   <xacro:macro name="imu_sensor">
@@ -124,6 +125,8 @@
         <param name="i2c_device">/dev/i2c-1</param>
         <param name="i2c_address">0x40</param>
         <param name="pwm_frequency">50</param>
+        <!-- Seconds between servo starts, so their inrush currents don't add up. -->
+        <param name="start_interval">0.5</param>
         <!-- false: servos keep holding when the stack stops, so the arm doesn't drop. -->
         <param name="release_on_shutdown">false</param>
       </hardware>

@@ -170,7 +170,8 @@ The image is headless (no RViz). It runs as your user, so build output stays you
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
 
 ⚠️ **First run on real hardware: put the robot on a stand, tracks off the ground.**
-On activation every servo moves straight to its reset pose. There's no feedback, so the
+On start-up the servos jump to mid-travel one by one, half a second apart: camera, gripper, wrist,
+base rotation, shoulder. There's no feedback, so the
 software can't know where the arm was.
 
 ## Calibration TODO

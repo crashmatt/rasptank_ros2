@@ -1,7 +1,8 @@
 // ros2_control system for the RaspTank Pro arm and camera-tilt servos on the PCA9685.
 //
 // Each joint: command "position" (rad), state "position" (rad, = last applied command;
-// hobby servos give no feedback). On activate every servo moves to its reset angle.
+// hobby servos give no feedback). After activation the servos move to their reset angles one
+// by one, in the order the joints are listed, "start_interval" seconds apart.
 #pragma once
 
 #include <string>
@@ -10,6 +11,7 @@
 #include "hardware_interface/system_interface.hpp"
 #include "rasptank_hardware/mapping.hpp"
 #include "rasptank_hardware/pca9685.hpp"
+#include "rasptank_hardware/servo_start.hpp"
 #include "rclcpp_lifecycle/state.hpp"
 
 namespace rasptank_hardware
@@ -56,6 +58,8 @@ private:
   std::string i2c_device_ = "/dev/i2c-1";
   int i2c_address_ = 0x40;
   double pwm_frequency_ = 50.0;
+  double start_interval_ = 0.5;
+  ServoStarter starter_;
   Pca9685 pca_;
   std::vector<Servo> servos_;
 };

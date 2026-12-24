@@ -1,5 +1,7 @@
 #include "rasptank_hardware/pca9685_servo_system.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <exception>
 
@@ -18,6 +20,12 @@ namespace
 {
 constexpr double RAD_TO_DEG = 180.0 / M_PI;
 constexpr double DEG_TO_RAD = M_PI / 180.0;
+
+double steady_seconds()
+{
+  return std::chrono::duration<double>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 }  // namespace
 
 CallbackReturn Pca9685ServoSystem::on_init(
@@ -34,6 +42,10 @@ CallbackReturn Pca9685ServoSystem::on_init(
     i2c_device_ = param_str(hw, "i2c_device", "/dev/i2c-1");
     i2c_address_ = param_int(hw, "i2c_address", 0x40);
     pwm_frequency_ = param_double(hw, "pwm_frequency", 50.0);
+    start_interval_ = param_double(hw, "start_interval", 0.5);
+    if (!(start_interval_ >= 0.0 && start_interval_ <= 5.0)) {
+      throw std::invalid_argument("start_interval must be 0..5 s");
+    }
 
     servos_.clear();
     for (const auto & joint : info_.joints) {
@@ -97,6 +109,15 @@ CallbackReturn Pca9685ServoSystem::on_configure(const rclcpp_lifecycle::State &)
   try {
     pca_.open(i2c_device_, i2c_address_);
     pca_.set_frequency(pwm_frequency_);
+    // Servos still holding from an earlier run keep holding until their turn to start,
+    // so the arm doesn't drop. Channels that aren't ours are switched off.
+    for (int ch = 0; ch < 16; ++ch) {
+      if (std::none_of(
+          servos_.begin(), servos_.end(), [ch](const Servo & s) {return s.channel == ch;}))
+      {
+        pca_.set_duty(ch, 0.0);
+      }
+    }
     RCLCPP_INFO(get_logger(), "PCA9685 at 0x%02x, %.1f Hz", i2c_address_, pca_.frequency());
   } catch (const std::exception & e) {
     RCLCPP_ERROR(get_logger(), "PCA9685 setup failed: %s", e.what());
@@ -115,16 +136,13 @@ CallbackReturn Pca9685ServoSystem::on_cleanup(const rclcpp_lifecycle::State &)
 
 CallbackReturn Pca9685ServoSystem::on_activate(const rclcpp_lifecycle::State &)
 {
-  // No position feedback: drive every servo to a known pose so state matches reality.
-  try {
-    for (auto & s : servos_) {
-      s.command = s.reset_rad;
-      apply(s, s.reset_rad);
-    }
-  } catch (const std::exception & e) {
-    RCLCPP_ERROR(get_logger(), "failed to move servos to reset pose: %s", e.what());
-    return CallbackReturn::ERROR;
+  // No position feedback: write() drives every servo to a known pose, one by one, so state
+  // matches reality once all have started. Not done here, as waiting would stall the tracks.
+  for (auto & s : servos_) {
+    s.command = s.position = s.reset_rad;
+    s.applied_us = -1.0;
   }
+  starter_.reset(start_interval_);
   return CallbackReturn::SUCCESS;
 }
 
@@ -167,7 +185,13 @@ return_type Pca9685ServoSystem::read(const rclcpp::Time &, const rclcpp::Duratio
 return_type Pca9685ServoSystem::write(const rclcpp::Time &, const rclcpp::Duration &)
 {
   try {
-    for (auto & s : servos_) {
+    const std::size_t started = starter_.update(steady_seconds(), servos_.size());
+    for (std::size_t i = 0; i < started; ++i) {
+      auto & s = servos_[i];
+      if (s.applied_us < 0.0) {
+        RCLCPP_INFO(
+          get_logger(), "starting servo %zu of %zu: %s", i + 1, servos_.size(), s.joint.c_str());
+      }
       if (std::isfinite(s.command)) {
         apply(s, s.command);
       }

@@ -58,6 +58,8 @@ if(BUILD_TESTING)
   target_include_directories(test_mapping PRIVATE include)
   ament_add_gtest(test_mpu6050 test/test_mpu6050.cpp)
   target_include_directories(test_mpu6050 PRIVATE include)
+  ament_add_gtest(test_servo_start test/test_servo_start.cpp)
+  target_include_directories(test_servo_start PRIVATE include)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)

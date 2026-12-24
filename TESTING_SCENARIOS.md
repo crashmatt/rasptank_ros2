@@ -37,7 +37,7 @@ ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 | `shoulder_lift_joint` | -63 to 45 deg |
 | `wrist_flex_joint` | -20 to 45 deg |
 | `gripper_joint` | -45 to 45 deg |
-| `camera_tilt_joint` | -45 to 45 deg, starts at -20 |
+| `camera_tilt_joint` | -45 to 45 deg |
 
 - Each slider moves its joint in RViz, and in Gazebo when simulating.
 
