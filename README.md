@@ -77,6 +77,16 @@ rate and JPEG quality are in `config/camera.yaml`.
 - Soft, thin or angled objects may not echo. Don't rely on it alone to avoid obstacles.
 - Mock hardware always reports 1 m. It is not simulated in Gazebo.
 
+## Status display
+
+`status_display.py` shows the robot's address, Wi-Fi signal, whether the robot software is running, the
+ultrasonic distance and warnings (low supply voltage, hot processor) on the 128x64 display. It runs as a
+service from power-up, separate from `bringup.launch.py`: install it on the Pi with
+`tools/install_display_service.sh`. After changing `ROS_DOMAIN_ID`, run that again.
+
+It shares the I2C bus with the IMU and servos, so it comes last: it sends only what changed, in small
+pieces with pauses between them.
+
 ## PC setup (Ubuntu 24.04)
 
 Install ROS 2 Jazzy natively (desktop, for RViz and rqt):
@@ -190,7 +200,8 @@ The image is headless (no RViz). It runs as your user, so build output stays you
    source install/setup.bash
    ```
 4. Build libcamera for the camera, about 10 minutes: `tools/build_libcamera_pi.sh`.
-5. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
+5. Optional, status on the display from power-up: `tools/install_display_service.sh`.
+6. Run: `ros2 launch rasptank_bringup bringup.launch.py rviz:=false`.
    RViz and teleop run on the PC. Both machines need the same `ROS_DOMAIN_ID` and the same network.
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
 
@@ -243,7 +254,7 @@ driving straight needs. If the robot jumps off at low speed, lower `min_duty` on
 3. ✅ Ultrasonic → `sensor_msgs/Range`. Next, the IR line sensor
 4. ✅ Camera (`camera_ros`). Next, calibrate the lens, then vision nodes ported from `pi_robot/image_process`
 5. Odometry: ✅ `robot_localization` EKF with tracks + gyro. Next, add optical flow (from `pi_robot/tools/optical_flow.py`)
-6. LEDs, OLED, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
+6. ✅ Display. Next, LEDs, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
 
 ## Notes
 
