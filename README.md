@@ -152,7 +152,7 @@ The image is headless (no RViz). It runs as your user, so build output stays you
    `sudo usermod -aG dialout $USER`, and log out and back in. On this image `dialout` owns both
    `/dev/i2c-1` and `/dev/gpiochip0`; check with `ls -l` if access is refused.
 3. Add the ROS apt source as in "PC setup", but install `ros-jazzy-ros-base` (no desktop needed) with
-   `python3-colcon-common-extensions python3-rosdep liblgpio-dev git`, and run
+   `build-essential python3-colcon-common-extensions python3-rosdep liblgpio-dev git`, and run
    `sudo rosdep init && rosdep update`. Then get and build the code, without the simulation and the
    PC-only GUI tools:
 
