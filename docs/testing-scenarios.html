@@ -17,20 +17,19 @@
 <code>check_sim.py</code> covers scenarios 1 to 4 automatically.</p>
 <h2 id="1-drive-straight">1. Drive straight</h2>
 <pre><code class="language-bash">ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/TwistStamped \
-  '{header: {stamp: now}, twist: {linear: {x: 0.15}}}'
+  '{header: {stamp: now}, twist: {linear: {x: 0.25}}}'
 </code></pre>
 <p>Stop with Ctrl+C after a few seconds.</p>
 <ul>
-<li><code>/diff_drive_controller/odom</code> position x increases at 0.15 m/s (the limit is 0.20).</li>
-<li>Simulation: the robot stays within a few degrees of straight. With <code>heading_hold:=false</code> it veers
-  towards its stiffer track, and odometry does not show this.</li>
+<li><code>/diff_drive_controller/odom</code> position x increases at 0.25 m/s (the limit is 0.40).</li>
+<li>Simulation: the robot stays within a few degrees of straight.</li>
 <li>The robot stops within about a second of the last command.</li>
 </ul>
 <h2 id="2-turn-on-the-spot">2. Turn on the spot</h2>
 <p>As above with <code>twist: {angular: {z: 0.5}}</code>.</p>
 <ul>
 <li>It turns left (counter-clockwise from above).</li>
-<li>Simulation: it turns by about the commanded amount. With <code>heading_hold:=false</code> it falls short.</li>
+<li>Simulation: it turns by about the commanded amount. With <code>heading_hold:=false</code> it falls far short.</li>
 </ul>
 <h2 id="3-arm-gripper-and-camera">3. Arm, gripper and camera</h2>
 <pre><code class="language-bash">ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller

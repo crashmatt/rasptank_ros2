@@ -26,10 +26,11 @@ diff_drive_controller:
     # Skid-steer tracks slip when turning, so they turn slower than an ideal wheel pair.
     # Tune: command a 360 deg spin, measure the actual angle, multiply this by
     # (commanded / actual).
-    wheel_separation_multiplier: 1.0
+    wheel_separation_multiplier: 3.0  # GUESS, from the simulation
 
-    # No encoders: odometry integrates the commanded velocities.
-    open_loop: true
+    # No encoders: odometry integrates the speed that the driver says the tracks should have, which
+    # is not the commanded one when that is slower than they can go.
+    open_loop: false
     position_feedback: false
     odom_frame_id: odom
     base_frame_id: base_footprint
@@ -42,17 +43,17 @@ diff_drive_controller:
     cmd_vel_timeout: 0.5
 
     linear.x.has_velocity_limits: true
-    linear.x.max_velocity: 0.20      # m/s
-    linear.x.min_velocity: -0.20
+    linear.x.max_velocity: 0.40      # m/s. The tracks can't go slower than about 0.2
+    linear.x.min_velocity: -0.40
     linear.x.has_acceleration_limits: true
-    linear.x.max_acceleration: 0.5   # m/s^2
-    linear.x.min_acceleration: -0.5
+    linear.x.max_acceleration: 1.0   # m/s^2
+    linear.x.min_acceleration: -1.0
     angular.z.has_velocity_limits: true
-    angular.z.max_velocity: 2.0      # rad/s
-    angular.z.min_velocity: -2.0
+    angular.z.max_velocity: 4.0      # rad/s, with room for heading_hold's correction
+    angular.z.min_velocity: -4.0
     angular.z.has_acceleration_limits: true
-    angular.z.max_acceleration: 4.0
-    angular.z.min_acceleration: -4.0
+    angular.z.max_acceleration: 10.0
+    angular.z.min_acceleration: -10.0
 
 arm_controller:
   ros__parameters:

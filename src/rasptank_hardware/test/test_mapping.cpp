@@ -89,6 +89,22 @@ TEST(MotorMapping, DeadbandCompensation)
   EXPECT_DOUBLE_EQ(out.duty, 0.2 + 0.8 * 0.5);
 }
 
+TEST(MotorMapping, SlowCommandsRunAtTheSlowestSpeedAndSaySo)
+{
+  auto c = track();
+  c.lowest_duty = 0.4;
+  EXPECT_DOUBLE_EQ(slowest_velocity(c), 2.5);
+  EXPECT_DOUBLE_EQ(velocity_to_motor_output(c, 1.0).duty, 0.4);
+  EXPECT_DOUBLE_EQ(achieved_velocity(c, 1.0), 2.5);
+  EXPECT_DOUBLE_EQ(achieved_velocity(c, -1.0), -2.5);
+  EXPECT_DOUBLE_EQ(velocity_to_motor_output(c, 5.0).duty, 0.6);  // no effect above it
+  EXPECT_DOUBLE_EQ(achieved_velocity(c, 5.0), 5.0);
+  EXPECT_EQ(velocity_to_motor_output(c, 0.1), MotorOutput{});  // a stop stays a stop
+  EXPECT_DOUBLE_EQ(achieved_velocity(c, 0.1), 0.0);
+  c.lowest_duty = 0.1;  // below min_duty: no effect
+  EXPECT_DOUBLE_EQ(slowest_velocity(c), 0.0);
+}
+
 TEST(MotorMapping, ReversedFlipsDirectionOnly)
 {
   auto c = track();
@@ -150,9 +166,11 @@ TEST(TrackParams, ReadsAndValidates)
 {
   const auto c = motor_calibration(
     {{"max_wheel_velocity", "8"}, {"min_duty", "0.25"}, {"start_duty", "0.4"},
+      {"lowest_duty", "0.3"},
       {"start_time", "0.1"}, {"reversed", "true"}});
   EXPECT_DOUBLE_EQ(c.max_velocity, 8.0);
   EXPECT_DOUBLE_EQ(c.min_duty, 0.25);
+  EXPECT_DOUBLE_EQ(c.lowest_duty, 0.3);
   EXPECT_DOUBLE_EQ(c.start_duty, 0.4);
   EXPECT_DOUBLE_EQ(c.start_time, 0.1);
   EXPECT_TRUE(c.reversed);

@@ -92,7 +92,7 @@ source /opt/ros/jazzy/setup.bash && source install/setup.bash
 
 ```bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
-  -p speed:=0.1 -p turn:=0.5
+  -p speed:=0.25 -p turn:=1.0
 ```
 
 Click in that terminal and **hold** a key:
@@ -106,7 +106,8 @@ Click in that terminal and **hold** a key:
 | `z` / `q` | 10% slower / faster. Press `k` first: these also repeat the last movement |
 
 The robot stops by itself about half a second after the last command, so letting go of the key stops it.
-This command starts at 0.1 m/s, half the robot's top speed.
+This command starts at 0.25 m/s. The robot can't go steadily slower than about 0.2 m/s, and
+the limit is 0.4 m/s. After it stops it rolls on a little, so leave it room.
 
 ### Arm, gripper and camera tilt
 
@@ -179,7 +180,7 @@ Add `-p use_sim_time:=true` to the end of the drive command:
 
 ```bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
-  -p speed:=0.1 -p turn:=0.5 -p use_sim_time:=true
+  -p speed:=0.25 -p turn:=1.0 -p use_sim_time:=true
 ```
 
 For the arm window, add `--ros-args -p use_sim_time:=true`. **Don't run the simulation while the real robot

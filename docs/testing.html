@@ -86,11 +86,11 @@ robot (see the README). To try it in the simulation, launch with <code>raw_track
 (<code>track_grip</code>, <code>track_skid</code>) is in <code>rasptank.gazebo.xacro</code>; tune <code>track_skid</code> until a turn on the
 spot matches the robot.</p>
 <p>The driver fights this friction with its own per-track settings in <code>rasptank.ros2_control.xacro</code>:
-<code>min_duty</code> (set it to the running friction) and <code>start_duty</code> for <code>start_time</code> (a push, just above
-the stiction). They are equal on both sides until measured, so without <code>heading_hold</code> the simulated
-robot veers.</p>
-<p>Track odometry (<code>/diff_drive_controller/odom</code>) and <code>/joint_states</code> show the commanded motion, as on the
-robot, which has no encoders. So track odometry does not notice veering or under-turning, nor that
+<code>min_duty</code>, <code>lowest_duty</code> and <code>start_duty</code>. Both sets come from tests of the robot on laminate, see
+<a href="tracks.html">Tracks</a>. Without <code>heading_hold</code> the simulated robot drives straight, but hardly turns
+on the spot.</p>
+<p>Track odometry (<code>/diff_drive_controller/odom</code>) and <code>/joint_states</code> show the commanded motion. The
+robot has no encoders either, but its driver at least reports the slowest speed the tracks can do. So track odometry does not notice veering or under-turning, nor that
 <code>heading_hold</code> is correcting them. The IMU does, and so does <code>/odometry/filtered</code>, which combines the
 two. Launch with <code>heading_hold:=false</code> to see the robot without that correction.</p>
 <h3 id="automatic-check">Automatic check</h3>

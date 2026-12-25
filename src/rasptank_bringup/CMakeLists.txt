@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.16)
 project(rasptank_bringup)
 find_package(ament_cmake REQUIRED)
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/calibrate_tracks.py scripts/status_display.py scripts/status_leds.py
+install(PROGRAMS scripts/calibrate_tracks.py scripts/measure_straight.py
+  scripts/status_display.py scripts/status_leds.py
   DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)

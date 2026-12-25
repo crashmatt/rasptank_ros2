@@ -49,12 +49,12 @@ Ground friction
 spot matches the robot.
 
 The driver fights this friction with its own per-track settings in `rasptank.ros2_control.xacro`:
-`min_duty` (set it to the running friction) and `start_duty` for `start_time` (a push, just above
-the stiction). They are equal on both sides until measured, so without `heading_hold` the simulated
-robot veers.
+`min_duty`, `lowest_duty` and `start_duty`. Both sets come from tests of the robot on laminate, see
+[Tracks](docs/tracks.md). Without `heading_hold` the simulated robot drives straight, but hardly turns
+on the spot.
 
-Track odometry (`/diff_drive_controller/odom`) and `/joint_states` show the commanded motion, as on the
-robot, which has no encoders. So track odometry does not notice veering or under-turning, nor that
+Track odometry (`/diff_drive_controller/odom`) and `/joint_states` show the commanded motion. The
+robot has no encoders either, but its driver at least reports the slowest speed the tracks can do. So track odometry does not notice veering or under-turning, nor that
 `heading_hold` is correcting them. The IMU does, and so does `/odometry/filtered`, which combines the
 two. Launch with `heading_hold:=false` to see the robot without that correction.
 

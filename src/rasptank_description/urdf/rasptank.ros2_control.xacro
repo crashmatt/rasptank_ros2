@@ -29,8 +29,8 @@
   </xacro:macro>
 
   <xacro:macro name="track_joint" params="name pin_a pin_b pin_enable reversed
-                                           min_duty start_duty start_time
-                                           max_wheel_velocity:=10.0 zero_threshold:=0.02">
+                                           min_duty lowest_duty start_duty start_time
+                                           max_wheel_velocity zero_threshold:=0.02">
     <joint name="${name}">
       <command_interface name="velocity"/>
       <state_interface name="position"/>
@@ -39,9 +39,11 @@
       <param name="pin_b">${pin_b}</param>
       <param name="pin_enable">${pin_enable}</param>
       <param name="reversed">${reversed}</param>
-      <param name="max_wheel_velocity">${max_wheel_velocity}</param>
       <xacro:property name="raw" value="$(arg raw_track_duty)"/>
+      <!-- raw: only a scale, small enough to reach full duty within the speed limits -->
+      <param name="max_wheel_velocity">${10.0 if raw else max_wheel_velocity}</param>
       <param name="min_duty">${0.0 if raw else min_duty}</param>
+      <param name="lowest_duty">${0.0 if raw else lowest_duty}</param>
       <param name="start_duty">${start_duty}</param>
       <param name="start_time">${0.0 if raw else start_time}</param>
       <param name="zero_threshold">${0.005 if raw else zero_threshold}</param>
@@ -52,18 +54,19 @@
   <xacro:macro name="track_joints">
     <!-- Motor 1 (EN 4) is left, motor 2 (EN 17) right. Both reversed. Tested on the robot.
 
-         The tracks have different stiction, so each has its own settings. MEASURE per track
-         with calibrate_tracks.py (rasptank_bringup):
-           min_duty    lowest duty that keeps a moving track going
-           start_duty  duty that reliably starts a stopped track, plus a margin
-           start_time  how long to apply start_duty at each start, in s (0 = off, max 0.5)
-           max_wheel_velocity  (default 10.0) sprocket rad/s at full duty: time a straight run,
-                               (distance / time) / sprocket_radius
-         Both sides are equal until measured. -->
+         MEASURED on laminate on 2026-12-25, battery at 8 V. Repeat for another floor or battery:
+           min_duty, max_wheel_velocity  line of speed against duty when driving straight, from
+                       0.19 to 0.45 m/s: measure_straight.py. The velocity is where that line
+                       reaches full duty (sprocket rad/s). The real one is lower.
+           lowest_duty a moving track stalls below about this: measure_straight.py
+           start_duty  reliably starts a stopped track when turning: calibrate_tracks.py
+           start_time  how long to apply start_duty at each start, in s (0 = off, max 0.5) -->
     <xacro:track_joint name="left_track_joint" pin_a="26" pin_b="21" pin_enable="4" reversed="true"
-                       min_duty="0.20" start_duty="0.40" start_time="0.10"/>
+                       min_duty="0.04" lowest_duty="0.30" start_duty="0.48" start_time="0.10"
+                       max_wheel_velocity="35.0"/>
     <xacro:track_joint name="right_track_joint" pin_a="27" pin_b="18" pin_enable="17" reversed="true"
-                       min_duty="0.20" start_duty="0.40" start_time="0.10"/>
+                       min_duty="0.15" lowest_duty="0.40" start_duty="0.56" start_time="0.10"
+                       max_wheel_velocity="32.0"/>
   </xacro:macro>
 
   <xacro:macro name="servo_joints">

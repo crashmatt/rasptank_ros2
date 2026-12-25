@@ -239,8 +239,8 @@ All of these are estimates or carried over, and need checking on the robot:
 
 - [ ] `sprocket_radius`, `track_separation` and the other dimensions in `rasptank.urdf.xacro`.
   Keep `wheel_radius`/`wheel_separation` in `controllers.yaml` in step.
-- [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
-- [ ] Track friction, per side: run `calibrate_tracks.py` (below) and copy in the values it prints.
+- [x] Track friction and speed, per side: measured on laminate. Repeat for another floor (below).
+- [ ] `wheel_separation_multiplier` in `controllers.yaml`: a guess until turning is measured.
 - [x] Track sides and directions: tested on the robot, see [Tracks](docs/tracks.md).
 - [x] Arm and camera directions, and the arm's zero pose (by eye): checked on the robot.
 - [ ] Arm link lengths: compare the RViz model with the robot at 0°.
@@ -263,12 +263,19 @@ ros2 launch rasptank_bringup bringup.launch.py raw_track_duty:=true rviz:=false
 ros2 run rasptank_bringup calibrate_tracks.py
 ```
 
-It turns the robot slowly back and forth for a minute or two and prints `min_duty` and `start_duty` for
+It turns the robot slowly back and forth for a minute or two and prints `start_duty` for
 `rasptank.ros2_control.xacro`, plus matching values for the simulation. Ctrl+C stops it. It also
-reports motors that are swapped or reversed. Restart bringup without `raw_track_duty` afterwards.
+reports motors that are swapped or reversed. On a grippy floor, add `--ros-args -p max_duty:=0.9`.
 
-Pivoting on one track also drags the other one sideways, so the values are somewhat higher than
-driving straight needs. If the robot jumps off at low speed, lower `min_duty` on both sides equally.
+Then point the robot straight at a flat wall 1.8 to 2.5 m away, with free space on all sides, and
+measure driving straight. This drives at the wall and back five times, using the ultrasonic sensor for
+the speed, and prints `min_duty` and `max_wheel_velocity`:
+
+```bash
+ros2 run rasptank_bringup measure_straight.py
+```
+
+Restart bringup without `raw_track_duty` afterwards.
 
 ## Roadmap
 

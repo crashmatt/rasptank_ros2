@@ -71,3 +71,16 @@ TEST(TrackMotor, TunedDriverOvercomesUnevenTracks)
     EXPECT_NEAR(run(right, command), command, 1e-6);
   }
 }
+
+TEST(TrackMotor, StallsBelowItsOwnLimitAndUnderLoad)
+{
+  auto d = driver();
+  d.min_duty = 0.0;
+  TrackMotor m(d, {0.36, 0.15, 0.05, 0.35, 32.0});
+  EXPECT_NEAR(run(m, 5.0), 32.0 * 0.35 / 0.85, 1e-6);  // its own top speed, not the driver's
+  EXPECT_GT(run(m, 3.6), 5.0);
+  EXPECT_DOUBLE_EQ(run(m, 3.4), 0.0);
+  for (int i = 0; i < 100; ++i) {m.step(4.4, 0.02, 0.1);}
+  EXPECT_DOUBLE_EQ(m.step(4.4, 0.02, 0.1), 0.0);  // starts at 0.46 when turning
+  EXPECT_GT(m.step(4.7, 0.02, 0.1), 0.0);
+}

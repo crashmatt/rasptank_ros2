@@ -55,7 +55,8 @@ struct MotorOutput
 struct MotorCalibration
 {
   double max_velocity = 10.0;   // rad/s of the drive sprocket at 100% duty (measure!)
-  double min_duty = 0.0;        // running friction: lowest duty that keeps a moving track going
+  double min_duty = 0.0;        // where the line of speed against duty reaches zero speed
+  double lowest_duty = 0.0;     // a moving track stalls below this duty; 0 = no limit
   double start_duty = 0.0;      // stiction: duty that reliably starts a stopped track
   double start_time = 0.0;      // s, how long to apply start_duty when starting; 0 = off
   double zero_threshold = 0.02;  // |cmd|/max_velocity below this is treated as stop
@@ -78,17 +79,31 @@ inline MotorOutput velocity_to_motor_output(const MotorCalibration & c, double v
     return {};
   }
   const double min_duty = std::clamp(c.min_duty, 0.0, 1.0);
-  return {n > 0.0 ? 1 : -1, std::clamp(min_duty + (1.0 - min_duty) * magnitude, 0.0, 1.0)};
+  const double duty = std::max(min_duty + (1.0 - min_duty) * magnitude, c.lowest_duty);
+  return {n > 0.0 ? 1 : -1, std::clamp(duty, 0.0, 1.0)};
 }
 
-// Velocity the track is assumed to have after a command (saturated, deadband applied).
+// Slowest speed the track can keep up, because of lowest_duty.
+inline double slowest_velocity(const MotorCalibration & c)
+{
+  if (c.min_duty >= 1.0) {
+    return 0.0;
+  }
+  return c.max_velocity *
+         std::clamp((c.lowest_duty - c.min_duty) / (1.0 - c.min_duty), 0.0, 1.0);
+}
+
+// Velocity the track is assumed to have after a command (limits and deadband applied).
 inline double achieved_velocity(const MotorCalibration & c, double velocity)
 {
   if (!std::isfinite(velocity) || c.max_velocity <= 0.0) {
     return 0.0;
   }
   const double v = std::clamp(velocity, -c.max_velocity, c.max_velocity);
-  return std::abs(v) / c.max_velocity < c.zero_threshold ? 0.0 : v;
+  if (std::abs(v) / c.max_velocity < c.zero_threshold) {
+    return 0.0;
+  }
+  return std::copysign(std::max(std::abs(v), slowest_velocity(c)), v);
 }
 
 // Adds the starting push: at least start_duty for start_time whenever the track starts or

@@ -66,8 +66,8 @@ CallbackReturn TrackDriveSystem::on_init(
   for (const auto & t : tracks_) {
     const auto & c = t.driver.calibration();
     RCLCPP_INFO(
-      get_logger(), "%s: max %.2f rad/s, min duty %.2f, start duty %.2f for %.2f s",
-      t.joint.c_str(), c.max_velocity, c.min_duty, c.start_duty, c.start_time);
+      get_logger(), "%s: %.1f to %.1f rad/s, min duty %.2f, lowest %.2f, start %.2f for %.2f s",
+      t.joint.c_str(), slowest_velocity(c), c.max_velocity, c.min_duty, c.lowest_duty, c.start_duty, c.start_time);
   }
   return CallbackReturn::SUCCESS;
 }
@@ -154,7 +154,7 @@ std::vector<hardware_interface::CommandInterface> TrackDriveSystem::export_comma
 
 return_type TrackDriveSystem::read(const rclcpp::Time &, const rclcpp::Duration & period)
 {
-  // Open loop: integrate the velocity we last applied.
+  // No encoders: integrate the velocity that the applied duty should give.
   for (auto & t : tracks_) {
     t.position += t.velocity * period.seconds();
   }

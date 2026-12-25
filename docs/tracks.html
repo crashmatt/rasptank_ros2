@@ -14,8 +14,8 @@
 <h1 id="tracks-and-driving">Tracks and driving</h1>
 <p>How the track motors are driven, how their friction is compensated, and what still has to be measured.</p>
 <blockquote>
-<p><strong>The robot software has driven the real tracks on a stand, but not on the floor yet.</strong> Everything on this page
-about friction, speed and heading comes from the simulation and from older code.</p>
+<p><strong>The robot software has driven the real tracks on a stand, but and in short tests on the floor.</strong> The settings
+below are new, and have only been tried in simulation. Heading hold has not been used on the robot yet.</p>
 </blockquote>
 <h2 id="motor-driver">Motor driver</h2>
 <div class="table"><table>
@@ -120,7 +120,7 @@ of motors. Put the robot on a stand, tracks off the ground. This turns one motor
 <li><code>diff_drive_controller</code> limits both and works out each track's speed.</li>
 <li><code>TrackDriveSystem</code> converts that to a direction and power:</li>
 </ol>
-<pre><code>duty = min_duty + (1 - min_duty) × speed / max_wheel_velocity
+<pre><code>duty = min_duty + (1 - min_duty) × speed / max_wheel_velocity, but at least lowest_duty
 </code></pre>
 <p>When a track starts or changes direction, it gets at least <code>start_duty</code> for <code>start_time</code>. This push gets it past
 its stiction.</p>
@@ -134,53 +134,138 @@ its stiction.</p>
 <tbody>
 <tr>
 <td>Forward speed</td>
-<td>0.20 m/s</td>
+<td>0.40 m/s</td>
+</tr>
+<tr>
+<td>Slowest steady speed</td>
+<td>About 0.2 m/s. Slower commands give this speed</td>
 </tr>
 <tr>
 <td>Turn rate</td>
-<td>2.0 rad/s (115° per second)</td>
+<td>4.0 rad/s, heading hold's correction included</td>
 </tr>
 <tr>
 <td>Stop when commands end</td>
-<td>After 0.5 s</td>
+<td>After 0.5 s, then it coasts</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="measured-on-the-robot">Measured on the robot</h2>
+<p>On laminate, 25 December 2026, battery at 8 V, driving straight at a wall and back:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Power</th>
+<th>Speed</th>
+<th></th>
+<th>Power</th>
+<th>Speed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>35%</td>
+<td>0.19 m/s</td>
+<td></td>
+<td>65%</td>
+<td>0.45 m/s</td>
+</tr>
+<tr>
+<td>40%</td>
+<td>0.25 m/s</td>
+<td></td>
+<td>75%</td>
+<td>0.51 m/s</td>
+</tr>
+<tr>
+<td>45%</td>
+<td>0.30 m/s</td>
+<td></td>
+<td>85%</td>
+<td>0.56 m/s</td>
+</tr>
+<tr>
+<td>55%</td>
+<td>0.38 m/s</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>At 25 to 30% it moved unevenly or stopped.</li>
+<li>The right track needs about 10 percentage points more power than the left to drive straight.</li>
+<li>After a stop it coasted roughly 0.2 to 0.35 m from the higher speeds.</li>
+</ul>
+<p>Power needed to turn the robot on one track, which also drags the other one sideways:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Floor</th>
+<th>Left</th>
+<th>Right</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Smooth plastic</td>
+<td>38%</td>
+<td>46%</td>
+</tr>
+<tr>
+<td>Woven mat</td>
+<td>About 60%, and once more than 70%</td>
+<td>Not measured</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="friction-settings">Friction settings</h2>
-<p>The two tracks have a lot of stiction, and not the same amount. Each has its own settings:</p>
 <div class="table"><table>
 <thead>
 <tr>
 <th>Setting</th>
 <th>Meaning</th>
-<th>Now, both tracks</th>
+<th>Left</th>
+<th>Right</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>min_duty</code></td>
-<td>Lowest power that keeps a moving track going</td>
-<td>0.20</td>
+<td>Where the line of speed against power reaches zero</td>
+<td>0.04</td>
+<td>0.15</td>
+</tr>
+<tr>
+<td><code>lowest_duty</code></td>
+<td>Below this a moving track stalls</td>
+<td>0.30</td>
+<td>0.40</td>
 </tr>
 <tr>
 <td><code>start_duty</code></td>
-<td>Power that reliably starts a stopped track, plus a margin</td>
-<td>0.40</td>
+<td>Reliably starts a stopped track</td>
+<td>0.48</td>
+<td>0.56</td>
 </tr>
 <tr>
 <td><code>start_time</code></td>
 <td>How long the starting push lasts</td>
 <td>0.10 s</td>
+<td>0.10 s</td>
 </tr>
 <tr>
 <td><code>max_wheel_velocity</code></td>
-<td>Sprocket speed at full power</td>
-<td>10 rad/s</td>
+<td>Where that line reaches full power (sprocket)</td>
+<td>35 rad/s</td>
+<td>32 rad/s</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>These are placeholders until measured.</strong> <code>calibrate_tracks.py</code> measures the first two on the floor, using the gyro to
-detect movement. See "Track friction" in the <a href="readme.html">README</a>.</p>
+<p>The line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
+and a charged battery. To measure again, see "Track friction" in the <a href="readme.html">README</a>.</p>
+<p><strong>Turning is not measured yet.</strong> <code>wheel_separation_multiplier</code> in <code>controllers.yaml</code> (3.0) comes from the simulation.</p>
 <h2 id="heading-hold">Heading hold</h2>
 <p>There are no encoders, so the software can't see that a track lags behind. The gyro can. <code>heading_hold</code> compares
 the commanded turn rate with the measured one and adds a correction.</p>
@@ -205,7 +290,7 @@ the commanded turn rate with the measured one and adds a correction.</p>
 </tr>
 <tr>
 <td><code>max_correction</code></td>
-<td>0.8 rad/s</td>
+<td>2.0 rad/s</td>
 <td></td>
 </tr>
 </tbody>
@@ -215,8 +300,8 @@ the commanded turn rate with the measured one and adds a correction.</p>
 <li>Without IMU data for 0.2 s, commands pass through uncorrected.</li>
 <li>It is off with mock hardware, without the IMU and during track calibration.</li>
 </ul>
-<p>In simulation, with guessed friction, veering over 0.6 m went from 10° to 2.4° with heading hold alone, and
-to about 0° with tuned tracks as well.</p>
+<p>In simulation, with the measured settings, the robot veers less than 1° over 1.1 m, with or without heading hold.
+Turning on the spot depends on it: without the correction it falls far short.</p>
 <h2 id="where-it-is-set">Where it is set</h2>
 <div class="table"><table>
 <thead>

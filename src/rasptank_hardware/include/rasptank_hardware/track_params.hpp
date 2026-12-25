@@ -27,6 +27,7 @@ inline MotorCalibration motor_calibration(const ParamMap & joint)
     throw std::invalid_argument("parameter 'max_wheel_velocity' must be positive");
   }
   c.min_duty = within("min_duty", c.min_duty, 1.0);
+  c.lowest_duty = within("lowest_duty", c.lowest_duty, 1.0);
   c.start_duty = within("start_duty", c.start_duty, 1.0);
   c.start_time = within("start_time", c.start_time, 0.5);  // a push, not a way to drive
   c.zero_threshold = within("zero_threshold", c.zero_threshold, 1.0);

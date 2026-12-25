@@ -2,8 +2,8 @@
 
 How the track motors are driven, how their friction is compensated, and what still has to be measured.
 
-> **The robot software has driven the real tracks on a stand, but not on the floor yet.** Everything on this page
-> about friction, speed and heading comes from the simulation and from older code.
+> **The robot software has driven the real tracks on a stand, but and in short tests on the floor.** The settings
+> below are new, and have only been tried in simulation. Heading hold has not been used on the robot yet.
 
 ## Motor driver
 
@@ -57,7 +57,7 @@ If the result differs, correct `rasptank.ros2_control.xacro`:
 4. `TrackDriveSystem` converts that to a direction and power:
 
 ```
-duty = min_duty + (1 - min_duty) × speed / max_wheel_velocity
+duty = min_duty + (1 - min_duty) × speed / max_wheel_velocity, but at least lowest_duty
 ```
 
 When a track starts or changes direction, it gets at least `start_duty` for `start_time`. This push gets it past
@@ -65,23 +65,47 @@ its stiction.
 
 | Limit | Value |
 |---|---|
-| Forward speed | 0.20 m/s |
-| Turn rate | 2.0 rad/s (115° per second) |
-| Stop when commands end | After 0.5 s |
+| Forward speed | 0.40 m/s |
+| Slowest steady speed | About 0.2 m/s. Slower commands give this speed |
+| Turn rate | 4.0 rad/s, heading hold's correction included |
+| Stop when commands end | After 0.5 s, then it coasts |
+
+## Measured on the robot
+
+On laminate, 25 December 2026, battery at 8 V, driving straight at a wall and back:
+
+| Power | Speed | | Power | Speed |
+|---|---|---|---|---|
+| 35% | 0.19 m/s | | 65% | 0.45 m/s |
+| 40% | 0.25 m/s | | 75% | 0.51 m/s |
+| 45% | 0.30 m/s | | 85% | 0.56 m/s |
+| 55% | 0.38 m/s | | | |
+
+- At 25 to 30% it moved unevenly or stopped.
+- The right track needs about 10 percentage points more power than the left to drive straight.
+- After a stop it coasted roughly 0.2 to 0.35 m from the higher speeds.
+
+Power needed to turn the robot on one track, which also drags the other one sideways:
+
+| Floor | Left | Right |
+|---|---|---|
+| Smooth plastic | 38% | 46% |
+| Woven mat | About 60%, and once more than 70% | Not measured |
 
 ## Friction settings
 
-The two tracks have a lot of stiction, and not the same amount. Each has its own settings:
+| Setting | Meaning | Left | Right |
+|---|---|---|---|
+| `min_duty` | Where the line of speed against power reaches zero | 0.04 | 0.15 |
+| `lowest_duty` | Below this a moving track stalls | 0.30 | 0.40 |
+| `start_duty` | Reliably starts a stopped track | 0.48 | 0.56 |
+| `start_time` | How long the starting push lasts | 0.10 s | 0.10 s |
+| `max_wheel_velocity` | Where that line reaches full power (sprocket) | 35 rad/s | 32 rad/s |
 
-| Setting | Meaning | Now, both tracks |
-|---|---|---|
-| `min_duty` | Lowest power that keeps a moving track going | 0.20 |
-| `start_duty` | Power that reliably starts a stopped track, plus a margin | 0.40 |
-| `start_time` | How long the starting push lasts | 0.10 s |
-| `max_wheel_velocity` | Sprocket speed at full power | 10 rad/s |
+The line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
+and a charged battery. To measure again, see "Track friction" in the [README](../README.md).
 
-**These are placeholders until measured.** `calibrate_tracks.py` measures the first two on the floor, using the gyro to
-detect movement. See "Track friction" in the [README](../README.md).
+**Turning is not measured yet.** `wheel_separation_multiplier` in `controllers.yaml` (3.0) comes from the simulation.
 
 ## Heading hold
 
@@ -92,14 +116,14 @@ the commanded turn rate with the measured one and adds a correction.
 |---|---|---|
 | `kp` | 0.4 | Lower it if the robot twitches |
 | `ki` | 2.0 | Lower it if the robot weaves |
-| `max_correction` | 0.8 rad/s | |
+| `max_correction` | 2.0 rad/s | |
 
 - It starts afresh after each stop, so small errors can add up over many stops.
 - Without IMU data for 0.2 s, commands pass through uncorrected.
 - It is off with mock hardware, without the IMU and during track calibration.
 
-In simulation, with guessed friction, veering over 0.6 m went from 10° to 2.4° with heading hold alone, and
-to about 0° with tuned tracks as well.
+In simulation, with the measured settings, the robot veers less than 1° over 1.1 m, with or without heading hold.
+Turning on the spot depends on it: without the correction it falls far short.
 
 ## Where it is set
 

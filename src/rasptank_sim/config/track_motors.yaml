@@ -1,18 +1,28 @@
-# How the simulated tracks respond to the motors. PLACEHOLDERS: measure on the robot.
+# How the simulated tracks respond to the motors. From tests of the robot on laminate, 2026-12-25.
 track_motors:
   ros__parameters:
     # The driver's own settings (min_duty, start_duty, ...) are read from the robot model:
     # rasptank_description/urdf/rasptank.ros2_control.xacro. These are the tracks themselves.
     sprocket_radius: 0.022  # as in rasptank.urdf.xacro
 
-    # static_duty:  raise the duty from 0 until the stopped track starts moving.
-    # kinetic_duty: from moving, lower the duty until it stops.
-    # Here the right track is the stiffer one. Swap them if yours is the left.
+    # Extra duty when turning on the spot or on one track, less in a wide curve. Estimated from the
+    # duty that one track needs to pivot the robot, compared with driving straight.
+    turn_load: 0.10
+
+    # static_duty:  raise the duty from 0 until the stopped track starts moving. Estimated: only
+    #               measured when turning (static_duty + turn_load, calibrate_tracks.py).
+    # stall_duty:   from moving, lower the duty until it stops. Estimated in the same way.
+    # kinetic_duty, max_velocity: line of speed against duty (measure_straight.py).
+    # time_constant: a guess.
     left:
-      static_duty: 0.24
-      kinetic_duty: 0.15
-      time_constant: 0.05
+      static_duty: 0.28
+      stall_duty: 0.27
+      kinetic_duty: 0.04
+      max_velocity: 35.0
+      time_constant: 0.1
     right:
-      static_duty: 0.34
-      kinetic_duty: 0.22
-      time_constant: 0.05
+      static_duty: 0.36
+      stall_duty: 0.35
+      kinetic_duty: 0.15
+      max_velocity: 32.0
+      time_constant: 0.1

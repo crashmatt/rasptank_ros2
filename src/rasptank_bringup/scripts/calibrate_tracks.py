@@ -225,8 +225,7 @@ def report(results):
         starts, stops = ([median(r[i] for r in runs) for runs in both] for i in (0, 1))
         friction[side] = mean(starts), mean(stops)
         hardest = max(r[0] for runs in both for r in runs)
-        print(f'  {side:5}  min_duty="{mean(stops):.2f}" '
-              f'start_duty="{min(1.0, hardest + START_MARGIN):.2f}"')
+        print(f'  {side:5}  start_duty="{min(1.0, hardest + START_MARGIN):.2f}"')
         for name, (forward, backward) in (('start', starts), ('stop', stops)):
             if abs(forward - backward) > 0.05:
                 print(f'         note: {name} duty differs by direction, forward {forward:.2f}, '
@@ -234,9 +233,10 @@ def report(results):
         spread = max(max(r[0] for r in runs) - min(r[0] for r in runs) for runs in both)
         if spread > 0.06:
             print(f'         note: start duty varied by {spread:.2f} between repeats')
-    print('For rasptank_sim/config/track_motors.yaml:')
+    print('measure_straight.py gives the other settings: driving straight needs less than this.')
+    print('For rasptank_sim/config/track_motors.yaml, turn_load included:')
     for side, (start, stop) in friction.items():
-        print(f'  {side:5}  static_duty: {start:.2f}  kinetic_duty: {stop:.2f}')
+        print(f'  {side:5}  static_duty + turn_load: {start:.2f}  stall_duty + turn_load: {stop:.2f}')
 
 
 def main():

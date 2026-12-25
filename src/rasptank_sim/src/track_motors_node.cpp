@@ -21,11 +21,14 @@ public:
   {
     ideal_ = declare_parameter("ideal", false);
     sprocket_radius_ = declare_parameter("sprocket_radius", 0.022);
+    turn_load_ = declare_parameter("turn_load", 0.0);
     for (const std::string side : {"left", "right"}) {
       rasptank_sim::TrackFriction f;
       f.static_duty = declare_parameter(side + ".static_duty", 0.0);
       f.kinetic_duty = declare_parameter(side + ".kinetic_duty", 0.0);
       f.time_constant = declare_parameter(side + ".time_constant", 0.05);
+      f.stall_duty = declare_parameter(side + ".stall_duty", 0.0);
+      f.max_velocity = declare_parameter(side + ".max_velocity", 0.0);
       tracks_.push_back(
         {side + "_track_joint", f, std::nullopt,
           create_publisher<std_msgs::msg::Float64>("sim/" + side + "_belt_speed", 10)});
@@ -74,6 +77,15 @@ private:
     if (dt <= 0.0) {
       return;
     }
+    // 0 when driving straight, 1 when turning on the spot or on one track.
+    double difference = 0.0, total = 0.0;
+    for (std::size_t i = 0; i < msg.name.size() && i < msg.velocity.size(); ++i) {
+      if (msg.name[i] == tracks_[0].joint || msg.name[i] == tracks_[1].joint) {
+        difference += msg.name[i] == tracks_[0].joint ? msg.velocity[i] : -msg.velocity[i];
+        total += std::abs(msg.velocity[i]);
+      }
+    }
+    const double turning = total > 0.1 ? std::abs(difference) / total : 0.0;
     for (auto & t : tracks_) {
       if (!t.motor) {
         continue;
@@ -82,7 +94,7 @@ private:
         if (msg.name[i] == t.joint && std::isfinite(msg.velocity[i])) {
           std_msgs::msg::Float64 out;
           out.data = sprocket_radius_ *
-            (ideal_ ? msg.velocity[i] : t.motor->step(msg.velocity[i], dt));
+            (ideal_ ? msg.velocity[i] : t.motor->step(msg.velocity[i], dt, turning * turn_load_));
           t.pub->publish(out);
         }
       }
@@ -91,6 +103,7 @@ private:
 
   bool ideal_ = false;
   double sprocket_radius_ = 0.0;
+  double turn_load_ = 0.0;
   std::vector<Track> tracks_;
   std::optional<rclcpp::Time> last_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr model_sub_;

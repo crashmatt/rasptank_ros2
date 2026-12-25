@@ -137,7 +137,7 @@ so it can calibrate its motion sensor.</p>
 </code></pre>
 <h3 id="drive">Drive</h3>
 <pre><code class="language-bash">ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
-  -p speed:=0.1 -p turn:=0.5
+  -p speed:=0.25 -p turn:=1.0
 </code></pre>
 <p>Click in that terminal and <strong>hold</strong> a key:</p>
 <div class="table"><table>
@@ -171,7 +171,8 @@ so it can calibrate its motion sensor.</p>
 </tbody>
 </table></div>
 <p>The robot stops by itself about half a second after the last command, so letting go of the key stops it.
-This command starts at 0.1 m/s, half the robot's top speed.</p>
+This command starts at 0.25 m/s. The robot can't go steadily slower than about 0.2 m/s, and
+the limit is 0.4 m/s. After it stops it rolls on a little, so leave it room.</p>
 <h3 id="arm-gripper-and-camera-tilt">Arm, gripper and camera tilt</h3>
 <pre><code class="language-bash">ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 </code></pre>
@@ -253,7 +254,7 @@ blocked or spinning track.</p>
 </code></pre>
 <p>Add <code>-p use_sim_time:=true</code> to the end of the drive command:</p>
 <pre><code class="language-bash">ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true \
-  -p speed:=0.1 -p turn:=0.5 -p use_sim_time:=true
+  -p speed:=0.25 -p turn:=1.0 -p use_sim_time:=true
 </code></pre>
 <p>For the arm window, add <code>--ros-args -p use_sim_time:=true</code>. <strong>Don't run the simulation while the real robot
 software is running</strong>: both would follow the same commands.</p>
