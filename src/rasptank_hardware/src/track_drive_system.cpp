@@ -204,6 +204,13 @@ void TrackDriveSystem::stop_all()
       apply(t, MotorOutput{});
     } catch (const std::exception & e) {
       RCLCPP_ERROR(get_logger(), "failed to stop %s: %s", t.joint.c_str(), e.what());
+      // Second way to stop: with both direction pins low the motor gets no power.
+      for (int pin : {t.pin_a, t.pin_b}) {
+        try {
+          gpio_.write(pin, 0);
+        } catch (const std::exception &) {
+        }
+      }
     }
   }
 }

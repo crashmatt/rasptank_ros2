@@ -3,8 +3,8 @@
 How to switch on, drive and look after the robot. For installation, settings and how the software works,
 see the [README](README.md) and the [guides](docs/index.html) (open that file in a browser).
 
-> **Not ready to drive yet.** The track motors have not been tested with this software. Do the first
-> start-up on a stand, with the tracks off the ground and someone ready to switch off the power.
+> **Not driven on the floor yet.** The tracks work on a stand, but their friction has not been measured. Do the
+> first floor drive slowly, in a clear space, with someone ready to switch off the power.
 
 ## Safety
 

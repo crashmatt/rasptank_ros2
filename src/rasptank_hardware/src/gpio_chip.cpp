@@ -64,11 +64,16 @@ void GpioChip::write(int gpio, int level)
 void GpioChip::pwm(int gpio, double frequency_hz, double duty)
 {
   duty = std::clamp(duty, 0.0, 1.0);
-  int rc;
+  int rc = 0;
   if (duty <= 0.0) {
-    rc = lgTxPwm(handle_, gpio, 0, 0, 0, 0);  // stop PWM, pin stays low
+    // lgpio reports an error for stopping a PWM that isn't running.
+    if (lgTxBusy(handle_, gpio, LG_TX_PWM) != 0) {
+      rc = lgTxPwm(handle_, gpio, 0, 0, 0, 0);
+    }
+    // Always: stopping can leave the pin high, wherever the PWM was in its cycle.
+    const int rc_low = lgGpioWrite(handle_, gpio, 0);
     if (rc >= 0) {
-      rc = lgGpioWrite(handle_, gpio, 0);
+      rc = rc_low;
     }
   } else {
     rc = lgTxPwm(handle_, gpio, static_cast<float>(frequency_hz),

@@ -2,8 +2,8 @@
 
 How the track motors are driven, how their friction is compensated, and what still has to be measured.
 
-> **The sides and directions are tested, but the robot software has not driven the real tracks yet.** Everything
-> on this page about friction, speed and heading comes from the simulation and from older code.
+> **The robot software has driven the real tracks on a stand, but not on the floor yet.** Everything on this page
+> about friction, speed and heading comes from the simulation and from older code.
 
 ## Motor driver
 

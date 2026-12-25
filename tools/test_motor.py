@@ -49,7 +49,8 @@ def main():
         print('Stopped')
     finally:
         try:
-            lgpio.tx_pwm(chip, pins['enable'], 0, 0)
+            if lgpio.tx_busy(chip, pins['enable'], lgpio.TX_PWM):  # else lgpio reports an error
+                lgpio.tx_pwm(chip, pins['enable'], 0, 0)
         finally:
             for p in ('enable', 'A', 'B'):
                 lgpio.gpio_write(chip, pins[p], 0)
