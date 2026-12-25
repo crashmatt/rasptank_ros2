@@ -2,8 +2,8 @@
 
 How the track motors are driven, how their friction is compensated, and what still has to be measured.
 
-> **The real track motors have not been run with this software yet.** Everything on this page about their
-> behaviour comes from the simulation and from older code.
+> **The sides and directions are tested, but the robot software has not driven the real tracks yet.** Everything
+> on this page about friction, speed and heading comes from the simulation and from older code.
 
 ## Motor driver
 
@@ -23,18 +23,20 @@ The enable pin gets a 1 kHz PWM signal that sets the power (the "duty", 0 to 1).
 The board pulls all six pins high. So when no software controls them, both direction pins of a motor
 should be high together, which brakes the motor rather than driving it.
 
-## Sides and directions: not known yet
+## Sides and directions
 
-**Don't rely on the software's left, right or forwards until this has been tested.** The sources disagree:
+Tested on the robot on 25 December 2026, on a stand at 8.0 V, one second each at 40% power:
 
-| Question | The software assumes | Same in | Different in |
+| | Track that moves | A high | B high |
 |---|---|---|---|
-| Which track is motor 1? | Left | `pi_robot`; Adeept's manual with the circuit diagram | Adeept's `move.py`: right |
-| Which way is forwards? | B high (`reversed` is `true`), both motors | `pi_robot` | Adeept's `move.py`: A high |
+| Motor 1 | Left | Backwards | Forwards |
+| Motor 2 | Right | Backwards | Forwards |
 
-Adeept's manual also says that the direction differs between batches of motors.
+This is what `rasptank.ros2_control.xacro` already has: motor 1 on the left, and `reversed` set to `true` for both.
+Adeept's `move.py` assumes the opposite for both side and direction, so don't copy its settings.
 
-**Test it with the robot on a stand**, tracks off the ground. This turns one motor for a second at low power, after a
+**Test again after changing a motor or its wiring.** Adeept's manual says that the direction differs between batches
+of motors. Put the robot on a stand, tracks off the ground. This turns one motor for a second at low power, after a
 3 second countdown. Run it on the Pi, with the robot software stopped, for each motor (1, 2) and pin (A, B):
 
 ```bash
@@ -42,14 +44,7 @@ sudo apt install python3-lgpio     # once
 ~/rasptank_ros2/tools/test_motor.py 1 A
 ```
 
-Then fill in the result:
-
-| | Track that moves | Direction with A high |
-|---|---|---|
-| Motor 1 | *to be tested* | *to be tested* |
-| Motor 2 | *to be tested* | *to be tested* |
-
-Then correct `rasptank.ros2_control.xacro`:
+If the result differs, correct `rasptank.ros2_control.xacro`:
 
 - **A track is on the other side:** swap the three pin numbers between the two tracks.
 - **A high drives the track forwards:** set `reversed` to `false` for that track. If it drives backwards, `true`.

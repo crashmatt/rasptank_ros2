@@ -165,8 +165,8 @@ circuit diagram (<code>Circuit-Schematic-Adeept_Robot-HAT.pdf</code>, in the kit
 </table></div>
 <p>GPIO 8 and 11 also belong to the SPI bus, so <strong>SPI must be off</strong> or the ultrasonic sensor can't use them.
 See <a href="pi-setup.html">Raspberry Pi setup</a>.</p>
-<p><strong>Which motor drives which track, and which way they turn, is not known until tested.</strong> The software currently assumes
-that motor 1 is the left track. See <a href="tracks.html">Tracks</a>.</p>
+<p>Motor 1 is the left track and motor 2 the right. Both drive forwards with B high. Tested on the robot, see
+<a href="tracks.html">Tracks</a>.</p>
 <h2 id="i2c-devices">I2C devices</h2>
 <p>All on bus 1 (<code>/dev/i2c-1</code>), at the default 100 kHz.</p>
 <div class="table"><table>

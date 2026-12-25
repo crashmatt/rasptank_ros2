@@ -50,7 +50,7 @@
 
   <!-- Shared by the real hardware and the simulation. -->
   <xacro:macro name="track_joints">
-    <!-- Motor A (EN 4) / Motor B (EN 17). Both reversed, as in pi_robot.
+    <!-- Motor 1 (EN 4) is left, motor 2 (EN 17) right. Both reversed. Tested on the robot.
 
          The tracks have different stiction, so each has its own settings. MEASURE per track
          with calibrate_tracks.py (rasptank_bringup):

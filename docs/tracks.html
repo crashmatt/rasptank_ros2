@@ -14,8 +14,8 @@
 <h1 id="tracks-and-driving">Tracks and driving</h1>
 <p>How the track motors are driven, how their friction is compensated, and what still has to be measured.</p>
 <blockquote>
-<p><strong>The real track motors have not been run with this software yet.</strong> Everything on this page about their
-behaviour comes from the simulation and from older code.</p>
+<p><strong>The sides and directions are tested, but the robot software has not driven the real tracks yet.</strong> Everything
+on this page about friction, speed and heading comes from the simulation and from older code.</p>
 </blockquote>
 <h2 id="motor-driver">Motor driver</h2>
 <div class="table"><table>
@@ -74,61 +74,41 @@ behaviour comes from the simulation and from older code.</p>
 </table></div>
 <p>The board pulls all six pins high. So when no software controls them, both direction pins of a motor
 should be high together, which brakes the motor rather than driving it.</p>
-<h2 id="sides-and-directions-not-known-yet">Sides and directions: not known yet</h2>
-<p><strong>Don't rely on the software's left, right or forwards until this has been tested.</strong> The sources disagree:</p>
-<div class="table"><table>
-<thead>
-<tr>
-<th>Question</th>
-<th>The software assumes</th>
-<th>Same in</th>
-<th>Different in</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Which track is motor 1?</td>
-<td>Left</td>
-<td><code>pi_robot</code>; Adeept's manual with the circuit diagram</td>
-<td>Adeept's <code>move.py</code>: right</td>
-</tr>
-<tr>
-<td>Which way is forwards?</td>
-<td>B high (<code>reversed</code> is <code>true</code>), both motors</td>
-<td><code>pi_robot</code></td>
-<td>Adeept's <code>move.py</code>: A high</td>
-</tr>
-</tbody>
-</table></div>
-<p>Adeept's manual also says that the direction differs between batches of motors.</p>
-<p><strong>Test it with the robot on a stand</strong>, tracks off the ground. This turns one motor for a second at low power, after a
-3 second countdown. Run it on the Pi, with the robot software stopped, for each motor (1, 2) and pin (A, B):</p>
-<pre><code class="language-bash">sudo apt install python3-lgpio     # once
-~/rasptank_ros2/tools/test_motor.py 1 A
-</code></pre>
-<p>Then fill in the result:</p>
+<h2 id="sides-and-directions">Sides and directions</h2>
+<p>Tested on the robot on 25 December 2026, on a stand at 8.0 V, one second each at 40% power:</p>
 <div class="table"><table>
 <thead>
 <tr>
 <th></th>
 <th>Track that moves</th>
-<th>Direction with A high</th>
+<th>A high</th>
+<th>B high</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Motor 1</td>
-<td><em>to be tested</em></td>
-<td><em>to be tested</em></td>
+<td>Left</td>
+<td>Backwards</td>
+<td>Forwards</td>
 </tr>
 <tr>
 <td>Motor 2</td>
-<td><em>to be tested</em></td>
-<td><em>to be tested</em></td>
+<td>Right</td>
+<td>Backwards</td>
+<td>Forwards</td>
 </tr>
 </tbody>
 </table></div>
-<p>Then correct <code>rasptank.ros2_control.xacro</code>:</p>
+<p>This is what <code>rasptank.ros2_control.xacro</code> already has: motor 1 on the left, and <code>reversed</code> set to <code>true</code> for both.
+Adeept's <code>move.py</code> assumes the opposite for both side and direction, so don't copy its settings.</p>
+<p><strong>Test again after changing a motor or its wiring.</strong> Adeept's manual says that the direction differs between batches
+of motors. Put the robot on a stand, tracks off the ground. This turns one motor for a second at low power, after a
+3 second countdown. Run it on the Pi, with the robot software stopped, for each motor (1, 2) and pin (A, B):</p>
+<pre><code class="language-bash">sudo apt install python3-lgpio     # once
+~/rasptank_ros2/tools/test_motor.py 1 A
+</code></pre>
+<p>If the result differs, correct <code>rasptank.ros2_control.xacro</code>:</p>
 <ul>
 <li><strong>A track is on the other side:</strong> swap the three pin numbers between the two tracks.</li>
 <li><strong>A high drives the track forwards:</strong> set <code>reversed</code> to <code>false</code> for that track. If it drives backwards, <code>true</code>.</li>

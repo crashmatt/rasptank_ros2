@@ -241,7 +241,7 @@ All of these are estimates or carried over, and need checking on the robot:
   Keep `wheel_radius`/`wheel_separation` in `controllers.yaml` in step.
 - [ ] `max_wheel_velocity`: run at full duty, `(distance / time) / sprocket_radius`.
 - [ ] Track friction, per side: run `calibrate_tracks.py` (below) and copy in the values it prints.
-- [ ] Track sides and directions: not known yet. Test with `tools/test_motor.py`, see [Tracks](docs/tracks.md).
+- [x] Track sides and directions: tested on the robot, see [Tracks](docs/tracks.md).
 - [x] Arm and camera directions, and the arm's zero pose (by eye): checked on the robot.
 - [ ] Arm link lengths: compare the RViz model with the robot at 0°.
 - [x] IMU mounting: measured by tilting the robot. The chip faces backwards (x back, y right, z up), and
