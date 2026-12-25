@@ -195,7 +195,8 @@ its stiction.</p>
 </table></div>
 <ul>
 <li>At 25 to 30% it moved unevenly or stopped.</li>
-<li>The right track needs about 10 percentage points more power than the left to drive straight.</li>
+<li>The right track needed about 10 percentage points more power than the left to drive straight. <strong>This changes:</strong> later
+  the same day, with heading hold keeping the robot straight, it needed between 3 points less and 1.5 points more.</li>
 <li>After a stop it coasted roughly 0.2 to 0.35 m from the higher speeds.</li>
 </ul>
 <p>Power needed to turn the robot on one track, which also drags the other one sideways:</p>
@@ -235,13 +236,13 @@ its stiction.</p>
 <td><code>min_duty</code></td>
 <td>Where the line of speed against power reaches zero</td>
 <td>0.04</td>
-<td>0.15</td>
+<td>0.07</td>
 </tr>
 <tr>
 <td><code>lowest_duty</code></td>
 <td>Below this a moving track stalls</td>
 <td>0.30</td>
-<td>0.40</td>
+<td>0.38</td>
 </tr>
 <tr>
 <td><code>start_duty</code></td>
@@ -263,7 +264,8 @@ its stiction.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
+<p>The right track's first two values measured 0.15 and 0.40. With those, the robot pulled 5 to 6° left over 1 m, so they were
+lowered. The left line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
 and a charged battery. To measure again, see "Track friction" in the <a href="readme.html">README</a>.</p>
 <p><strong>Turning is not measured yet.</strong> <code>wheel_separation_multiplier</code> in <code>controllers.yaml</code> (3.0) comes from the simulation.</p>
 <h2 id="heading-hold">Heading hold</h2>
@@ -285,7 +287,7 @@ the commanded turn rate with the measured one and adds a correction.</p>
 </tr>
 <tr>
 <td><code>ki</code></td>
-<td>2.0</td>
+<td>4.0</td>
 <td>Lower it if the robot weaves</td>
 </tr>
 <tr>
@@ -308,8 +310,11 @@ until the next drive. It can't notice a robot that is stuck while driving straig
 <li>Without IMU data for 0.2 s, commands pass through uncorrected.</li>
 <li>It is off with mock hardware, without the IMU and during track calibration.</li>
 </ul>
-<p>In simulation, with the measured settings, the robot veers less than 1° over 1.1 m, with or without heading hold.
-Turning on the spot depends on it: without the correction it falls far short.</p>
+<p>On laminate at 0.25 m/s, the robot was 1.7° off after 1 m and 2.7° after rolling to a stop. Asked to turn 70° on the
+spot, it turned 70° left and 65° right.</p>
+<p><strong>Drive at 0.2 m/s or faster.</strong> Below that, the correction can be larger than the speed asked for, and in simulation the
+tracks then stall now and then.</p>
+<p>Turning on the spot depends on it: without the correction it falls far short.</p>
 <h2 id="where-it-is-set">Where it is set</h2>
 <div class="table"><table>
 <thead>

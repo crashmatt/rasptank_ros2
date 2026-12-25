@@ -22,7 +22,7 @@ track_motors:
       time_constant: 0.1
     right:
       static_duty: 0.36
-      stall_duty: 0.35
-      kinetic_duty: 0.15
+      stall_duty: 0.33
+      kinetic_duty: 0.07
       max_velocity: 32.0
       time_constant: 0.1

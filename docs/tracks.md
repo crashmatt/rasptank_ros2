@@ -82,7 +82,8 @@ On laminate, 25 December 2026, battery at 8 V, driving straight at a wall and ba
 | 55% | 0.38 m/s | | | |
 
 - At 25 to 30% it moved unevenly or stopped.
-- The right track needs about 10 percentage points more power than the left to drive straight.
+- The right track needed about 10 percentage points more power than the left to drive straight. **This changes:** later
+  the same day, with heading hold keeping the robot straight, it needed between 3 points less and 1.5 points more.
 - After a stop it coasted roughly 0.2 to 0.35 m from the higher speeds.
 
 Power needed to turn the robot on one track, which also drags the other one sideways:
@@ -96,13 +97,14 @@ Power needed to turn the robot on one track, which also drags the other one side
 
 | Setting | Meaning | Left | Right |
 |---|---|---|---|
-| `min_duty` | Where the line of speed against power reaches zero | 0.04 | 0.15 |
-| `lowest_duty` | Below this a moving track stalls | 0.30 | 0.40 |
+| `min_duty` | Where the line of speed against power reaches zero | 0.04 | 0.07 |
+| `lowest_duty` | Below this a moving track stalls | 0.30 | 0.38 |
 | `start_duty` | Reliably starts a stopped track | 0.48 | 0.56 |
 | `start_time` | How long the starting push lasts | 0.10 s | 0.10 s |
 | `max_wheel_velocity` | Where that line reaches full power (sprocket) | 35 rad/s | 32 rad/s |
 
-The line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
+The right track's first two values measured 0.15 and 0.40. With those, the robot pulled 5 to 6° left over 1 m, so they were
+lowered. The left line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
 and a charged battery. To measure again, see "Track friction" in the [README](../README.md).
 
 **Turning is not measured yet.** `wheel_separation_multiplier` in `controllers.yaml` (3.0) comes from the simulation.
@@ -115,7 +117,7 @@ the commanded turn rate with the measured one and adds a correction.
 | Setting | Value | If it misbehaves |
 |---|---|---|
 | `kp` | 0.4 | Lower it if the robot twitches |
-| `ki` | 2.0 | Lower it if the robot weaves |
+| `ki` | 4.0 | Lower it if the robot weaves |
 | `max_correction` | 2.0 rad/s | |
 | `stuck_time` | 1.0 s | 0 switches off the check below |
 
@@ -127,7 +129,12 @@ until the next drive. It can't notice a robot that is stuck while driving straig
 - Without IMU data for 0.2 s, commands pass through uncorrected.
 - It is off with mock hardware, without the IMU and during track calibration.
 
-In simulation, with the measured settings, the robot veers less than 1° over 1.1 m, with or without heading hold.
+On laminate at 0.25 m/s, the robot was 1.7° off after 1 m and 2.7° after rolling to a stop. Asked to turn 70° on the
+spot, it turned 70° left and 65° right.
+
+**Drive at 0.2 m/s or faster.** Below that, the correction can be larger than the speed asked for, and in simulation the
+tracks then stall now and then.
+
 Turning on the spot depends on it: without the correction it falls far short.
 
 ## Where it is set
