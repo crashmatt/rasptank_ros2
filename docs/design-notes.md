@@ -39,7 +39,7 @@ What has been tested, what is still an estimate, and why things were built this 
 | Ubuntu instead of Raspberry Pi OS | ROS has ready-made packages for Ubuntu |
 | Drivers as `ros2_control` plugins | Standard controllers work unchanged on the robot, on mock hardware and in simulation |
 | `lgpio` instead of `pigpio` | Ubuntu 24.04 doesn't package `pigpio`'s service, and `lgpio` also works on a Pi 5 |
-| Gyro bias learned only when the tracks are stopped | Other filters treated slow turns as bias and cancelled them |
+| Gyro bias learned only when the tracks are stopped and the readings are steady | Other filters treated slow turns, or being moved by hand, as bias |
 | Heading hold with the gyro | No encoders, and the two tracks have different friction |
 | Real belts in the simulation | Wheels turn without skidding, so they gave misleading results |
 | Missing sensor stops the software | An earlier version published made-up IMU data when the sensor failed |

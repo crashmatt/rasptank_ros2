@@ -68,7 +68,7 @@
 <li>Each slider moves its joint in RViz, and in Gazebo when simulating.</li>
 </ul>
 <h2 id="4-imu">4. IMU</h2>
-<p>Leave the robot stopped for 10 s after launch, then:</p>
+<p>Leave the robot still for 20 s after launch, then:</p>
 <pre><code class="language-bash">ros2 topic hz /imu/data          # 50 Hz
 ros2 topic echo /imu/gyro_bias   # settled, and holds still while driving
 </code></pre>

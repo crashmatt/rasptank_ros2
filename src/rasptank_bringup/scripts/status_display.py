@@ -17,8 +17,9 @@ import time
 from PIL import Image, ImageDraw, ImageFont
 import rclpy
 from rclpy.executors import ExternalShutdownException
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile
 from sensor_msgs.msg import Range
+from std_msgs.msg import Bool
 
 WIDTH, HEIGHT = 128, 64
 CHUNK = 16         # bytes per transfer
@@ -27,6 +28,7 @@ PERIOD = 1.0       # s between updates
 RANGE_MAX_AGE = 1.5  # s
 HOT = 75           # deg C. The Pi slows itself down from 80
 I2C_SLAVE = 0x0703
+LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 
 def to_bytes(image):
@@ -111,9 +113,11 @@ def range_text(distance, age):
     return f'Distance: {distance:.2f} m'
 
 
-def health_text(low_voltage, celsius):
+def health_text(low_voltage, celsius, stuck=False):
     if low_voltage:
         return '! LOW VOLTAGE'
+    if stuck:
+        return '! TRACKS STUCK'
     if celsius is None:
         return ''
     return f'! HOT {celsius} C' if celsius >= HOT else f'CPU: {celsius} C'
@@ -141,12 +145,13 @@ def main():
     rclpy.init()
     node = rclpy.create_node('status_display')
     log = node.get_logger()
-    last = {'range': None, 'time': 0.0}
+    last = {'range': None, 'time': 0.0, 'stuck': False}
 
     def on_range(msg):
         last.update(range=msg.range, time=time.monotonic())
 
     node.create_subscription(Range, '/ultrasonic/range', on_range, qos_profile_sensor_data)
+    node.create_subscription(Bool, '/drive/stuck', lambda m: last.update(stuck=m.data), LATCHED)
     font = ImageFont.load_default(12)
     display = None
     failed = False
@@ -155,10 +160,11 @@ def main():
             until = time.monotonic() + PERIOD
             while (left := until - time.monotonic()) > 0:
                 rclpy.spin_once(node, timeout_sec=left)
+            running = 'controller_manager' in node.get_node_names()
             lines = (address(), wifi_text(read('/proc/net/wireless')),
-                     'Robot: running' if 'controller_manager' in node.get_node_names() else 'Robot: stopped',
+                     'Robot: running' if running else 'Robot: stopped',
                      range_text(last['range'], time.monotonic() - last['time']),
-                     health_text(low_voltage(), cpu_temperature()))
+                     health_text(low_voltage(), cpu_temperature(), running and last['stuck']))
             try:
                 display = display or Display()
                 display.show(draw(lines, font))

@@ -130,15 +130,14 @@ def generate_launch_description():
              output='screen'),
         drive_spawner,
 
-        # IMU: raw data -> gyro bias removed (learned while the tracks are stopped) -> roll/pitch.
-        # Only once the drive controller runs: until the bias remover hears that the tracks are
-        # stopped, it passes the gyro bias on, and the EKF would take that for a real turn.
+        # IMU: raw data -> gyro bias removed (learned while the robot is at rest) -> roll/pitch.
+        # Only once the drive controller runs: gyro_bias needs to hear that the tracks are stopped.
         RegisterEventHandler(OnProcessExit(target_action=drive_spawner, on_exit=[imu_spawner])),
-        Node(package='imu_processors', executable='imu_bias_remover_node',
-             name='imu_bias_remover', parameters=[imu_file],
+        Node(package='rasptank_control', executable='gyro_bias', name='gyro_bias',
+             parameters=[imu_file],
              remappings=[('imu', '/imu/data_raw'),
                          ('odom', '/diff_drive_controller/odom'),
-                         ('imu_biased', '/imu/data_unbiased'),
+                         ('imu_unbiased', '/imu/data_unbiased'),
                          ('bias', '/imu/gyro_bias')],
              condition=IfCondition(use_imu),
              output='screen'),

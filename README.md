@@ -42,21 +42,21 @@ Controllers:
 
 ## IMU
 
-`bringup.launch.py` starts the whole chain. Only the driver is ours; the rest are standard packages.
+`bringup.launch.py` starts the whole chain. The driver and the bias removal are ours; the rest are standard packages.
 
 | Topic | From | Contents |
 |---|---|---|
 | `/imu/data_raw` | `Mpu6050Sensor` + `imu_sensor_broadcaster` | Accelerometer and gyro as measured |
-| `/imu/data_unbiased` | `imu_processors` bias remover | Gyro bias removed |
-| `/imu/gyro_bias` | `imu_processors` bias remover | Current bias estimate |
+| `/imu/data_unbiased` | `gyro_bias` in `rasptank_control` | Gyro bias removed |
+| `/imu/gyro_bias` | `gyro_bias` in `rasptank_control` | Current bias estimate |
 | `/imu/data` | `imu_filter_madgwick` | Roll and pitch added. Yaw drifts (no magnetometer) |
 
-Gyro bias is learned only while the drive odometry is zero, and held while driving:
+Gyro bias is learned only while the tracks are stopped and the readings are steady, and held otherwise:
 
-- **Leave the robot still for about 20 s after launch**: up to 10 s until the IMU starts on the Pi, then
-  10 s for the bias to settle before the first drive.
-- While the tracks are stopped the published angular velocity is exactly 0, so turning the robot
-  by hand is not seen, and is learned as bias. Let it settle again afterwards.
+- **Leave the robot still for about 20 s after launch.** The IMU can take 10 s to start on the Pi. Then it needs
+  one steady second, and publishes nothing on `/imu/data` until it has had it.
+- Moving the robot by hand doesn't upset the bias, and the turn is seen.
+- At rest the published angular velocity is exactly 0.
 
 If the MPU6050 doesn't respond at startup, the whole control node stops with an error, tracks and arm
 included. Use `use_imu:=false` to run without it.
@@ -105,7 +105,7 @@ display.
 | Dim blue | Robot software not running |
 | Dim green | Robot software running |
 | Blinking amber on one side | Turning to that side |
-| Blinking red | Low supply voltage or hot processor |
+| Blinking red | Low supply voltage, hot processor, or tracks stopped because the robot didn't turn |
 
 Programs on the robot can set a side's colour by publishing `std_msgs/ColorRGBA` on `/leds/left` or
 `/leds/right` at least twice a second. Colours sent from other computers are ignored.

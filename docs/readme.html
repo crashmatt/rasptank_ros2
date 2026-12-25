@@ -118,7 +118,7 @@ camera tilt, MPU6050, ultrasonic, IR line sensor, WS2812 LEDs, OLED).</p>
 </tbody>
 </table></div>
 <h2 id="imu">IMU</h2>
-<p><code>bringup.launch.py</code> starts the whole chain. Only the driver is ours; the rest are standard packages.</p>
+<p><code>bringup.launch.py</code> starts the whole chain. The driver and the bias removal are ours; the rest are standard packages.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -135,12 +135,12 @@ camera tilt, MPU6050, ultrasonic, IR line sensor, WS2812 LEDs, OLED).</p>
 </tr>
 <tr>
 <td><code>/imu/data_unbiased</code></td>
-<td><code>imu_processors</code> bias remover</td>
+<td><code>gyro_bias</code> in <code>rasptank_control</code></td>
 <td>Gyro bias removed</td>
 </tr>
 <tr>
 <td><code>/imu/gyro_bias</code></td>
-<td><code>imu_processors</code> bias remover</td>
+<td><code>gyro_bias</code> in <code>rasptank_control</code></td>
 <td>Current bias estimate</td>
 </tr>
 <tr>
@@ -150,12 +150,12 @@ camera tilt, MPU6050, ultrasonic, IR line sensor, WS2812 LEDs, OLED).</p>
 </tr>
 </tbody>
 </table></div>
-<p>Gyro bias is learned only while the drive odometry is zero, and held while driving:</p>
+<p>Gyro bias is learned only while the tracks are stopped and the readings are steady, and held otherwise:</p>
 <ul>
-<li><strong>Leave the robot still for about 20 s after launch</strong>: up to 10 s until the IMU starts on the Pi, then
-  10 s for the bias to settle before the first drive.</li>
-<li>While the tracks are stopped the published angular velocity is exactly 0, so turning the robot
-  by hand is not seen, and is learned as bias. Let it settle again afterwards.</li>
+<li><strong>Leave the robot still for about 20 s after launch.</strong> The IMU can take 10 s to start on the Pi. Then it needs
+  one steady second, and publishes nothing on <code>/imu/data</code> until it has had it.</li>
+<li>Moving the robot by hand doesn't upset the bias, and the turn is seen.</li>
+<li>At rest the published angular velocity is exactly 0.</li>
 </ul>
 <p>If the MPU6050 doesn't respond at startup, the whole control node stops with an error, tracks and arm
 included. Use <code>use_imu:=false</code> to run without it.</p>
@@ -213,7 +213,7 @@ display.</p>
 </tr>
 <tr>
 <td>Blinking red</td>
-<td>Low supply voltage or hot processor</td>
+<td>Low supply voltage, hot processor, or tracks stopped because the robot didn't turn</td>
 </tr>
 </tbody>
 </table></div>

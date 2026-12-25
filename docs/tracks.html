@@ -293,8 +293,16 @@ the commanded turn rate with the measured one and adds a correction.</p>
 <td>2.0 rad/s</td>
 <td></td>
 </tr>
+<tr>
+<td><code>stuck_time</code></td>
+<td>1.0 s</td>
+<td>0 switches off the check below</td>
+</tr>
 </tbody>
 </table></div>
+<p><strong>Stuck check:</strong> if a turn of at least 0.3 rad/s is commanded but the gyro sees less than 0.1 rad/s for a second, the
+tracks stop. They stay stopped until the command ends. The display shows <code>! TRACKS STUCK</code> and the lights blink red
+until the next drive. It can't notice a robot that is stuck while driving straight, and it needs heading hold to be on.</p>
 <ul>
 <li>It starts afresh after each stop, so small errors can add up over many stops.</li>
 <li>Without IMU data for 0.2 s, commands pass through uncorrected.</li>

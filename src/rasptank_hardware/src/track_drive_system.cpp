@@ -181,10 +181,13 @@ void TrackDriveSystem::apply(Track & t, const MotorOutput & out)
     return;  // re-sending software PWM restarts its cycle; only write on change
   }
   if (!mock_ && gpio_.is_open()) {
-    // Drop enable first so direction changes never shoot through at full duty.
-    gpio_.pwm(t.pin_enable, pwm_frequency_, 0.0);
-    gpio_.write(t.pin_a, out.direction > 0 ? 1 : 0);
-    gpio_.write(t.pin_b, out.direction < 0 ? 1 : 0);
+    // Same direction: only change the duty. Stopping the PWM as well makes the power uneven.
+    if (!t.output_valid || out.direction != t.applied.direction || out.direction == 0) {
+      // Drop enable first so direction changes never shoot through at full duty.
+      gpio_.pwm(t.pin_enable, pwm_frequency_, 0.0);
+      gpio_.write(t.pin_a, out.direction > 0 ? 1 : 0);
+      gpio_.write(t.pin_b, out.direction < 0 ? 1 : 0);
+    }
     if (out.direction != 0) {
       gpio_.pwm(t.pin_enable, pwm_frequency_, out.duty);
     }

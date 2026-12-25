@@ -46,12 +46,22 @@ reads -0.03, -0.01 and 9.79 m/s² in its own axes. The ideal is 0, 0 and 9.81. T
 
 ## Gyro bias
 
-A gyro reads a small rotation even at rest: up to 3.6° per second on this one. The bias remover learns this
-**only while the tracks are stopped**, and holds it while driving. This way, slow real turns are not mistaken for bias.
+A gyro reads a small rotation even at rest: up to 3.6° per second on this one. `gyro_bias` learns this only when
+**the tracks are stopped and the readings are steady** for a second, and holds it otherwise.
 
-- Keep the robot still for about 20 seconds after start-up.
-- Turning the robot by hand while the tracks are stopped is not seen as a turn, and upsets the bias for about
-  10 seconds.
+| Limit within one second | Value | Measured at rest |
+|---|---|---|
+| Gyro, largest minus smallest | 0.008 rad/s | Up to about 0.006 |
+| Accelerometer, largest minus smallest | 0.15 m/s² | Up to about 0.09 |
+
+- **Moving the robot by hand** doesn't upset the bias, and the turn is seen. The robot rolling on after a stop doesn't either.
+- **A smooth, steady turn** also has steady readings. A reading more than 0.02 rad/s from the known bias is therefore
+  ignored, unless it lasts 10 seconds.
+- **After start-up**, keep the robot still for about 20 seconds. `/imu/data` stays empty until the first calibration.
+
+The standard `imu_processors` package was used before. It checks only that the tracks are stopped. With a recording of
+the robot being lifted and turned by hand, its bias was up to 0.75 rad/s wrong and it missed a 179° turn. The new one was
+within 0.0004 rad/s and saw all of it.
 
 The IMU starts only after the drive controller. Before this was fixed, the bias was counted as a real turn at
 start-up, and the heading could be 2 to 5° off from the beginning.
@@ -61,11 +71,11 @@ start-up, and the heading could be 2 to 5° off from the beginning.
 | Step | Topic | Program |
 |---|---|---|
 | Read the chip | `/imu/data_raw` | `Mpu6050Sensor` and `imu_sensor_broadcaster` |
-| Remove the gyro bias | `/imu/data_unbiased` | `imu_processors` |
+| Remove the gyro bias | `/imu/data_unbiased` | `gyro_bias` in `rasptank_control` |
 | Add roll and pitch | `/imu/data` | `imu_filter_madgwick` |
 | Combine with the tracks | `/odometry/filtered` | `robot_localization` (EKF) |
 
-Only the driver is our own code. The rest are standard ROS packages.
+The driver and `gyro_bias` are our own code. The rest are standard ROS packages.
 
 ## Position estimate
 

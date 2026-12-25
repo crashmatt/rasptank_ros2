@@ -46,7 +46,7 @@ The arm stays limp until you start the robot software.
 | `Wi-Fi: good / fair / weak` | Signal strength |
 | `Robot: running / stopped` | Whether the robot software is running |
 | `Distance: 0.33 m` | Distance to whatever is in front. `clear`: nothing within 4 m. `--`: no reading |
-| `CPU: 54 C` | Processor temperature. Changes to `! LOW VOLTAGE` or `! HOT` as a warning |
+| `CPU: 54 C` | Processor temperature. Changes to `! LOW VOLTAGE`, `! TRACKS STUCK` or `! HOT` as a warning |
 
 ### Lights
 
@@ -55,7 +55,7 @@ The arm stays limp until you start the robot software.
 | Dim blue | On, robot software not running |
 | Dim green | Robot software running |
 | Blinking amber on one side | Turning to that side |
-| Blinking red | Low supply voltage, or processor too hot. Check the display |
+| Blinking red | Low supply voltage, tracks stuck, or processor too hot. Check the display |
 
 ## Starting the robot software
 
@@ -190,6 +190,7 @@ software is running**: both would follow the same commands.
 
 | Problem | Try this |
 |---|---|
+| `! TRACKS STUCK` | The robot was told to turn but didn't, so the tracks were stopped. Let go of the keys, check for something jammed, then try again |
 | `! LOW VOLTAGE` | On USB: use a shorter, thicker cable, or move the arm less. On battery: stop and charge it |
 | `No network`, or the PC can't log in | Move closer to the router and wait a minute. Restart the robot if it doesn't come back |
 | `Distance: --` for more than a minute after switching on | On the robot: `sudo systemctl restart rasptank-ultrasonic`. Check the sensor's cable |
@@ -197,7 +198,7 @@ software is running**: both would follow the same commands.
 | Robot software stops at once with an IMU error | Check the motion sensor's cable. To run without it, add `use_imu:=false` |
 | PC receives no video or data | Allow the robot through the PC's firewall: `sudo ufw allow from <robot address> proto udp` |
 | Camera window is blank | Check the topic: `"/camera/image_raw compressed"`, with a space |
-| Heading in RViz is wrong after turning the robot by hand | Expected. Leave it still for 10 seconds, or restart the robot software |
+| Position in RViz is wrong after carrying the robot | Expected: it sees turns, but not being moved to another place. Restart the robot software |
 | Robot doesn't drive straight | Run the track calibration, "Track friction" in the README |
 
 To see why a power-up service failed: `journalctl -b -u rasptank-display` (or `rasptank-leds`,

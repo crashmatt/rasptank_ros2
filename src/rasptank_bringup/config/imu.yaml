@@ -1,15 +1,19 @@
 # IMU processing for the RaspTank Pro. The data flows:
-#   imu_sensor_broadcaster -> /imu/data_raw -> imu_bias_remover -> /imu/data_unbiased
+#   imu_sensor_broadcaster -> /imu/data_raw -> gyro_bias -> /imu/data_unbiased
 #     -> imu_filter_madgwick -> /imu/data
 
-# Learns gyro bias while the drive odometry is zero (tracks stopped), holds it while driving.
-# While stopped the published angular velocity is exactly 0.
-imu_bias_remover:
+# Learns the gyro bias only while the tracks are stopped and the readings are steady, so moving the robot by
+# hand doesn't upset it. Publishes nothing before the first calibration. At rest the turn rate is exactly 0.
+gyro_bias:
   ros__parameters:
-    use_odom: true
-    use_cmd_vel: false       # odometry also covers the ramp-down and the cmd_vel timeout
-    odom_threshold: 0.001    # m/s and rad/s
-    accumulator_alpha: 0.01  # about a 2 s time constant at 50 Hz
+    window: 1.0          # s of steady readings needed
+    gyro_range: 0.008    # rad/s, largest minus smallest in the window. At rest: up to about 0.006
+    accel_range: 0.15    # m/s^2, the same. At rest: up to about 0.09
+    max_change: 0.02     # rad/s. A steady reading further off than this may be a slow turn...
+    accept_after: 10.0   # s ...unless it lasts this long
+    time_constant: 2.0   # s, for following slow changes
+    odom_threshold: 0.001  # m/s and rad/s, below this the tracks are stopped
+    odom_timeout: 0.5    # s without odometry before it stops learning
 
 # Adds roll and pitch from gravity. Yaw is integrated gyro only, so it drifts.
 imu_filter_madgwick:

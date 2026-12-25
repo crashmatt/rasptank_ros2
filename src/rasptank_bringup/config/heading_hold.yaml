@@ -7,3 +7,7 @@ heading_hold:
     max_acceleration: 10.0  # rad/s^2, as angular.z.max_acceleration in controllers.yaml
     command_timeout: 0.5  # s, as cmd_vel_timeout in controllers.yaml
     imu_timeout: 0.2      # s without IMU data before commands pass through uncorrected
+    # Stop the tracks when a turn is commanded but the gyro sees none
+    stuck_min_command: 0.3  # rad/s, gentler turns are not judged
+    stuck_min_rate: 0.1   # rad/s, slower than this counts as not turning
+    stuck_time: 1.0       # s, 0 switches this off

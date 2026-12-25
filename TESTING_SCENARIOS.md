@@ -42,7 +42,7 @@ ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 
 ## 4. IMU
 
-Leave the robot stopped for 10 s after launch, then:
+Leave the robot still for 20 s after launch, then:
 
 ```bash
 ros2 topic hz /imu/data          # 50 Hz

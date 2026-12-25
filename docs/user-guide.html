@@ -87,7 +87,7 @@ Pi's own 5 V supply. It does not protect the battery.</p>
 </tr>
 <tr>
 <td><code>CPU: 54 C</code></td>
-<td>Processor temperature. Changes to <code>! LOW VOLTAGE</code> or <code>! HOT</code> as a warning</td>
+<td>Processor temperature. Changes to <code>! LOW VOLTAGE</code>, <code>! TRACKS STUCK</code> or <code>! HOT</code> as a warning</td>
 </tr>
 </tbody>
 </table></div>
@@ -114,7 +114,7 @@ Pi's own 5 V supply. It does not protect the battery.</p>
 </tr>
 <tr>
 <td>Blinking red</td>
-<td>Low supply voltage, or processor too hot. Check the display</td>
+<td>Low supply voltage, tracks stuck, or processor too hot. Check the display</td>
 </tr>
 </tbody>
 </table></div>
@@ -268,6 +268,10 @@ software is running</strong>: both would follow the same commands.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>! TRACKS STUCK</code></td>
+<td>The robot was told to turn but didn't, so the tracks were stopped. Let go of the keys, check for something jammed, then try again</td>
+</tr>
+<tr>
 <td><code>! LOW VOLTAGE</code></td>
 <td>On USB: use a shorter, thicker cable, or move the arm less. On battery: stop and charge it</td>
 </tr>
@@ -296,8 +300,8 @@ software is running</strong>: both would follow the same commands.</p>
 <td>Check the topic: <code>"/camera/image_raw compressed"</code>, with a space</td>
 </tr>
 <tr>
-<td>Heading in RViz is wrong after turning the robot by hand</td>
-<td>Expected. Leave it still for 10 seconds, or restart the robot software</td>
+<td>Position in RViz is wrong after carrying the robot</td>
+<td>Expected: it sees turns, but not being moved to another place. Restart the robot software</td>
 </tr>
 <tr>
 <td>Robot doesn't drive straight</td>

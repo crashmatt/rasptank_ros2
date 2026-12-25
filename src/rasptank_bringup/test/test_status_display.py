@@ -33,4 +33,6 @@ def test_texts():
     assert sd.wifi_text('h\nh\n wlan0: 0000   42.  -68.  -256  0') == 'Wi-Fi: fair -68 dBm'
     assert sd.wifi_text('h\nh\n') == 'Wi-Fi: off'
     assert sd.health_text(True, 90) == '! LOW VOLTAGE'
+    assert sd.health_text(True, 50, True) == '! LOW VOLTAGE'
+    assert sd.health_text(False, 80, True) == '! TRACKS STUCK'
     assert sd.health_text(False, 80) == '! HOT 80 C'

@@ -2,7 +2,7 @@
 """Shows the robot's state on its six RGB LEDs, three on each side.
 
 Dim blue: robot software not running. Dim green: running. Blinking amber: turning to that side.
-Blinking red: low supply voltage or hot processor.
+Blinking red: low supply voltage, hot processor, or tracks stopped because the robot didn't turn.
 
 Programs on the robot can take over a side by sending std_msgs/ColorRGBA to /leds/left or /leds/right
 at least twice a second (a is the brightness). Only a warning is shown over it.
@@ -19,9 +19,9 @@ from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.qos import qos_profile_sensor_data
-from std_msgs.msg import ColorRGBA
+from std_msgs.msg import Bool, ColorRGBA
 
-from status_display import cpu_temperature, HOT, low_voltage
+from status_display import cpu_temperature, HOT, LATCHED, low_voltage
 
 PIN = 12
 LEFT = (0, 1, 2)   # front to back
@@ -112,14 +112,16 @@ def main():
     for side in ('left', 'right'):
         node.create_subscription(ColorRGBA, f'/leds/{side}', keep(side, level), qos_profile_sensor_data)
 
-    state = {'checked': 0.0, 'running': False, 'warning': False}
+    state = {'checked': 0.0, 'running': False, 'warning': False, 'stuck': False}
+    node.create_subscription(Bool, '/drive/stuck', lambda m: state.update(stuck=m.data), LATCHED)
 
     def update():
         now = time.monotonic()
         if now - state['checked'] >= 1.0:
             state.update(checked=now, running='controller_manager' in node.get_node_names(),
                          warning=low_voltage() or (cpu_temperature() or 0) >= HOT)
-        leds.show(*side_colours(state['running'], state['warning'], recent('turn') or 0.0,
+        leds.show(*side_colours(state['running'],
+                                state['warning'] or (state['running'] and state['stuck']), recent('turn') or 0.0,
                                 now % (2 * BLINK) < BLINK, recent('left'), recent('right')))
 
     node.create_timer(PERIOD, update)

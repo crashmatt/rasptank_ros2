@@ -19,7 +19,7 @@ const char * const AXES[3] = {"x", "y", "z"};
 // Consecutive bad reads before the sensor is declared failed (0.1 s at 50 Hz).
 constexpr int MAX_FAILED_READS = 5;
 
-// Mock: robot standing still and level, with a gyro bias for imu_bias_remover to find.
+// Mock: robot standing still and level, with a gyro bias for gyro_bias to find.
 const ImuSample MOCK_SAMPLE{{{0.0, 0.0, 9.80665}}, {{0.01, -0.02, 0.03}}};
 }  // namespace
 

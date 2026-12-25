@@ -1,7 +1,7 @@
 // ros2_control sensor for the MPU6050, read by imu_sensor_broadcaster.
 //
 // Exports accel (m/s^2) and gyro (rad/s) as measured. Gyro bias is NOT removed here:
-// imu_bias_remover does that downstream, where it knows whether the tracks are stopped.
+// gyro_bias does that downstream, where it knows whether the tracks are stopped.
 #pragma once
 
 #include <string>

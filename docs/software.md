@@ -44,6 +44,7 @@ The first three are plugins for `ros2_control`, the standard ROS system for robo
 | `/imu/data_raw`, `/imu/data_unbiased`, `/imu/data` | IMU: raw, bias removed, with roll and pitch |
 | `/joint_states` | Track and servo positions, as commanded |
 | `/camera/image_raw/compressed` | Video |
+| `/drive/stuck` | True after the tracks were stopped because the robot didn't turn |
 | `/ultrasonic/range` | Distance |
 | `/leds/left`, `/leds/right` | LED colours from other programs |
 

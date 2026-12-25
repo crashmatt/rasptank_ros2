@@ -117,6 +117,11 @@ the commanded turn rate with the measured one and adds a correction.
 | `kp` | 0.4 | Lower it if the robot twitches |
 | `ki` | 2.0 | Lower it if the robot weaves |
 | `max_correction` | 2.0 rad/s | |
+| `stuck_time` | 1.0 s | 0 switches off the check below |
+
+**Stuck check:** if a turn of at least 0.3 rad/s is commanded but the gyro sees less than 0.1 rad/s for a second, the
+tracks stop. They stay stopped until the command ends. The display shows `! TRACKS STUCK` and the lights blink red
+until the next drive. It can't notice a robot that is stuck while driving straight, and it needs heading hold to be on.
 
 - It starts afresh after each stop, so small errors can add up over many stops.
 - Without IMU data for 0.2 s, commands pass through uncorrected.
