@@ -119,15 +119,15 @@ Choose `/controller_manager` and a controller, press the round power button, the
 
 | Controller | Joint | Range | Positive moves it |
 |---|---|---|---|
-| `arm_controller` | `shoulder_pan_joint` | -63° to 63° | Left |
-| | `shoulder_lift_joint` | -63° to 45° | Up |
-| | `wrist_flex_joint` | -20° to 45° | Up |
+| `arm_controller` | `shoulder_pan_joint` | -55° to 55° | Left |
+| | `shoulder_lift_joint` | -60° to 43° | Up |
+| | `wrist_flex_joint` | -17° to 38° | Up |
 | `gripper_controller` | `gripper_joint` | -45° to 45° | Open |
 | `camera_tilt_controller` | `camera_tilt_joint` | -45° to 45° | Up |
 
 The sliders are in radians: 0.1 is about 6°, and 0 is the middle position. There, the shoulder leans
-forwards 45° up and the gripper points 45° down. **Low shoulder positions can push the gripper into the
-floor.**
+forwards 50° up and the gripper points 44° down. **With the shoulder low, the gripper can hit the front of
+the robot or things on the floor.**
 
 ### Watch the camera
 

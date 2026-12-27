@@ -190,19 +190,19 @@ the limit is 0.4 m/s. After it stops it rolls on a little, so leave it room.</p>
 <tr>
 <td><code>arm_controller</code></td>
 <td><code>shoulder_pan_joint</code></td>
-<td>-63° to 63°</td>
+<td>-55° to 55°</td>
 <td>Left</td>
 </tr>
 <tr>
 <td></td>
 <td><code>shoulder_lift_joint</code></td>
-<td>-63° to 45°</td>
+<td>-60° to 43°</td>
 <td>Up</td>
 </tr>
 <tr>
 <td></td>
 <td><code>wrist_flex_joint</code></td>
-<td>-20° to 45°</td>
+<td>-17° to 38°</td>
 <td>Up</td>
 </tr>
 <tr>
@@ -220,8 +220,8 @@ the limit is 0.4 m/s. After it stops it rolls on a little, so leave it room.</p>
 </tbody>
 </table></div>
 <p>The sliders are in radians: 0.1 is about 6°, and 0 is the middle position. There, the shoulder leans
-forwards 45° up and the gripper points 45° down. <strong>Low shoulder positions can push the gripper into the
-floor.</strong></p>
+forwards 50° up and the gripper points 44° down. <strong>With the shoulder low, the gripper can hit the front of
+the robot or things on the floor.</strong></p>
 <h3 id="watch-the-camera">Watch the camera</h3>
 <pre><code class="language-bash">ros2 run rqt_image_view rqt_image_view &quot;/camera/image_raw compressed&quot;
 </code></pre>

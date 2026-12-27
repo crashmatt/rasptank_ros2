@@ -8,13 +8,14 @@ Channels, directions, limits and calibration of the five servos, and how they st
 
 | Joint | Channel | Limits | Positive moves it | At 0° | `direction` |
 |---|---|---|---|---|---|
-| `shoulder_pan_joint` | 0 | -63° to 63° | Left | Straight ahead (assumed) | 1 |
-| `shoulder_lift_joint` | 1 | -63° to 45° | Up | Upper arm 45° up, leaning forwards | 1 |
-| `wrist_flex_joint` | 2 | -20° to 45° | Up | At a right angle to the upper arm, so 45° down | -1 |
-| `gripper_joint` | 3 | -45° to 45° | Open | Half open (not measured) | 1 |
+| `shoulder_pan_joint` | 0 | -55° to 55° | Left | Straight ahead | 1 |
+| `shoulder_lift_joint` | 1 | -60° to 43° | Up | Upper arm 50° up, leaning forwards | 1 |
+| `wrist_flex_joint` | 2 | -17° to 38° | Up | Bent 94° from the upper arm, so 44° down | -1 |
+| `gripper_joint` | 3 | -45° to 45° | Open | Pads about 25 mm apart | 1 |
 | `camera_tilt_joint` | 4 | -45° to 45° | Up | Level (assumed) | 1 |
 
-The directions were checked on the robot by moving each joint 10° and back. The angles at 0° were judged by eye.
+The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27.
+The camera's tilt has not been measured.
 
 Two settings affect direction, so take care which one you change:
 
@@ -29,14 +30,38 @@ symmetrical, so if you reverse `direction`, swap and negate the limits in both f
 The PCA9685 sends each servo a pulse 50 times a second. Its width sets the angle:
 
 ```
-pulse = 1500 µs + angle × direction × 11.1 µs per degree + center_offset_us
+pulse = 1500 µs + angle × direction × 1400 µs / range_deg + offset
 ```
 
-- That is 800 to 2200 µs over 126°, carried over from `pi_robot`.
-- The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits.
-- One step of the driver chip is about 4.9 µs, or 0.44°. That is the finest movement possible.
+The servos don't all turn as far as they are told, so each has its own `range_deg`: how far it really turns
+between 800 and 2200 µs. 126° is the value carried over from `pi_robot`.
 
-To trim a joint that is slightly off at 0°, set its `center_offset_us`: 11 µs is about 1°.
+| Joint | Turned, of what it was told | `range_deg` | `offset` |
+|---|---|---|---|
+| Shoulder | 96% | 121 | 0 |
+| Wrist | 84% | 106 | 0 |
+| Base rotation | 90% | 113 | -12 µs |
+| Gripper | 100% | 126 | 0 |
+| Camera | Not measured | 126 | 0 |
+
+- The model agrees with the measured shoulder and wrist angles within about 2°, and the base within about 1°.
+- The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits. The limits are the
+  range that was used before, converted to real angles.
+- One step of the driver chip is about 4.9 µs, or 0.4°. That is the finest movement possible.
+
+## Measuring a joint again
+
+With the robot software stopped, on the robot:
+
+```bash
+python3 tools/pose_arm.py                # all five to 0°, one after the other
+python3 tools/pose_arm.py shoulder=20    # one joint slowly to 20°, the others stay
+tools/release_servos.sh                  # let go: support the arm first
+```
+
+Servos that were limp jump to 0° first. Lay a phone with a level app along the link, and subtract the tilt of the
+robot's body. Compare several positions, not just one. `tools/pose_arm.py` has its own copy of the calibration at the
+top, so change both.
 
 ## Starting and stopping
 
@@ -51,15 +76,35 @@ To trim a joint that is slightly off at 0°, set its `center_offset_us`: 11 µs 
 ## Limitations
 
 - **Servos don't report their position.** ROS shows the commanded position, even if the arm is blocked.
-- **Nothing prevents collisions.** In the model, the lowest shoulder position puts the gripper about 5 cm below
-  the floor.
-- The arm lengths are estimates: 85 mm shoulder to wrist, 75 mm wrist to the base of the fingers.
+- **Nothing prevents collisions.** With the shoulder low and the wrist down, the gripper can hit the front of the
+  robot.
+- **The gripper has about 6 mm of play at the pads.** They first touch at about -35°, at the tips. Going on to -45°
+  takes up the play and gives some grip, but don't leave it pushing for long.
+- **The gripper can't reach the floor.** With the shoulder at its lowest, the fingertips are still about 25 mm above it.
+
+## Dimensions
+
+Measured from photos with a ruler on 2026-12-27, to within 2 to 5 mm.
+
+| What | Size |
+|---|---|
+| Shoulder pivot above the ground | 196 mm |
+| Shoulder pivot to wrist pivot | 120 mm |
+| Wrist pivot to fingertips: closed, 0°, open | 156, 149, 134 mm |
+| Fingers above the line through the wrist pivot | 12 mm |
+| Arm, to the right of the base's axis | 6 mm |
+| Base's axis, behind the front of the tracks | 64 mm |
+| Camera: above the ground, in front of the base's axis, to the right | 190, 47, 12 mm |
+
+- **The camera turns with the base of the arm.**
+- Each finger hangs on two parallel links, 24 mm long, so it slides sideways and a little forwards as it closes.
+  In Gazebo the fingers don't do this, so the gripper only looks right there at 0°.
 
 ## Where it is set
 
 | What | File |
 |---|---|
-| Channels, limits, pulse widths, trims, start order | `src/rasptank_description/urdf/rasptank.ros2_control.xacro` |
-| Lengths, neutral angles, axes | `src/rasptank_description/urdf/rasptank.urdf.xacro` |
+| Channels, scales, offsets, start order | `src/rasptank_description/urdf/rasptank.ros2_control.xacro` |
+| Limits, lengths, neutral angles, axes | `src/rasptank_description/urdf/rasptank.urdf.xacro` |
 | Driver | `src/rasptank_hardware/src/pca9685_servo_system.cpp`, `pca9685.cpp` |
 | Controllers | `src/rasptank_bringup/config/controllers.yaml` |

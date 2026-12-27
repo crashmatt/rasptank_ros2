@@ -3,7 +3,7 @@ track_motors:
   ros__parameters:
     # The driver's own settings (min_duty, start_duty, ...) are read from the robot model:
     # rasptank_description/urdf/rasptank.ros2_control.xacro. These are the tracks themselves.
-    sprocket_radius: 0.022  # as in rasptank.urdf.xacro
+    sprocket_radius: 0.022  # as wheel_radius in controllers.yaml
 
     # Extra duty when turning on the spot or on one track, less in a wide curve. Estimated from the
     # duty that one track needs to pivot the robot, compared with driving straight.

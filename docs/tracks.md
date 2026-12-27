@@ -107,7 +107,7 @@ The right track's first two values measured 0.15 and 0.40. With those, the robot
 lowered. The left line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
 and a charged battery. To measure again, see "Track friction" in the [README](../README.md).
 
-**Turning is not measured yet.** `wheel_separation_multiplier` in `controllers.yaml` (3.0) comes from the simulation.
+**Turning is not measured yet.** `wheel_separation_multiplier` in `controllers.yaml` (3.3) comes from the simulation.
 
 ## Heading hold
 
@@ -146,5 +146,6 @@ Turning on the spot depends on it: without the correction it falls far short.
 | Heading hold | `src/rasptank_bringup/config/heading_hold.yaml` |
 | Driver | `src/rasptank_hardware/src/track_drive_system.cpp`, `include/rasptank_hardware/mapping.hpp` |
 
-The sprocket radius (22 mm) and track separation (135 mm) are estimates. They are in both `controllers.yaml` and
-`rasptank.urdf.xacro`, so change them together.
+The track separation (123 mm between the middles of the tracks) is measured. It is in both `controllers.yaml` and
+`rasptank.urdf.xacro`, so change them together. `wheel_radius` in `controllers.yaml` stays at 22 mm, although the real
+sprocket is 25 mm: the speeds in m/s were measured with it, so it is only a unit.

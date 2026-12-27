@@ -22,14 +22,9 @@ What has been tested, what is still an estimate, and why things were built this 
 
 | Value | Now | How |
 |---|---|---|
-| Sprocket radius | 22 mm | Ruler |
-| Track separation, centre to centre | 135 mm | Ruler |
-| Shoulder to wrist | 85 mm | Ruler, joint centre to joint centre |
-| Wrist to base of fingers | 75 mm | Ruler |
-| Sprocket speed at full power | 10 rad/s | Time a straight run |
-| Track friction, each side | Placeholder | `calibrate_tracks.py` |
-| Turning slip (`wheel_separation_multiplier`) | 1.0 | Compare a commanded with a measured turn |
-| Sensor to front of tracks and gripper | Unknown | Ruler. Needed for stopping at obstacles |
+| Camera tilt | As told | Compare pictures at known angles |
+| Turning slip (`wheel_separation_multiplier`) | 3.3, a guess | Compare a commanded with a measured turn |
+| Distance sensor to the front of the tracks | Level with it, by eye | Ruler. Needed for stopping at obstacles |
 
 ## Why it is built this way
 

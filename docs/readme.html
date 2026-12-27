@@ -317,19 +317,18 @@ software can't know where the arm was.</p>
 <h2 id="calibration-todo">Calibration TODO</h2>
 <p>All of these are estimates or carried over, and need checking on the robot:</p>
 <ul>
-<li>[ ] <code>sprocket_radius</code>, <code>track_separation</code> and the other dimensions in <code>rasptank.urdf.xacro</code>.
-  Keep <code>wheel_radius</code>/<code>wheel_separation</code> in <code>controllers.yaml</code> in step.</li>
+<li>[x] Dimensions in <code>rasptank.urdf.xacro</code>: measured. Keep <code>wheel_separation</code> in <code>controllers.yaml</code> in step.
+  <code>wheel_radius</code> (0.022) is only a unit there, because the speeds were measured with it.</li>
 <li>[x] Track friction and speed, per side: measured on laminate. Repeat for another floor (below).</li>
 <li>[ ] <code>wheel_separation_multiplier</code> in <code>controllers.yaml</code>: a guess until turning is measured.</li>
 <li>[x] Track sides and directions: tested on the robot, see <a href="tracks.html">Tracks</a>.</li>
-<li>[x] Arm and camera directions, and the arm's zero pose (by eye): checked on the robot.</li>
-<li>[ ] Arm link lengths: compare the RViz model with the robot at 0°.</li>
+<li>[x] Arm directions, angles and lengths: measured, see <a href="servos.html">Servos</a>.</li>
+<li>[ ] Camera tilt: only its direction has been checked.</li>
 <li>[x] IMU mounting: measured by tilting the robot. The chip faces backwards (x back, y right, z up), and
   <code>rpy</code> on <code>imu_joint</code> accounts for it. Repeat if the board is moved.</li>
 <li>[ ] Accelerometer <code>accel_offset_*</code> and <code>accel_scale_*</code> in <code>rasptank.ros2_control.xacro</code>: the offsets are a
   first estimate from three poses, and the scales are not measured. To do it fully, rest the robot
   with each axis up, then down. <code>offset = (up + down) / 2</code>, <code>scale = 9.80665 / ((up - down) / 2)</code>.</li>
-<li>[ ] Servo <code>center_offset_us</code> trims (carried from <code>pi_robot</code>, currently 0).</li>
 </ul>
 <h3 id="track-friction">Track friction</h3>
 <p>The two tracks have different stiction. <code>calibrate_tracks.py</code> drives one track at a time and uses the

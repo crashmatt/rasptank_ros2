@@ -267,7 +267,7 @@ its stiction.</p>
 <p>The right track's first two values measured 0.15 and 0.40. With those, the robot pulled 5 to 6° left over 1 m, so they were
 lowered. The left line fits the speeds above from 0.19 to 0.45 m/s. Real speed levels off above that. The settings suit a smooth floor
 and a charged battery. To measure again, see "Track friction" in the <a href="readme.html">README</a>.</p>
-<p><strong>Turning is not measured yet.</strong> <code>wheel_separation_multiplier</code> in <code>controllers.yaml</code> (3.0) comes from the simulation.</p>
+<p><strong>Turning is not measured yet.</strong> <code>wheel_separation_multiplier</code> in <code>controllers.yaml</code> (3.3) comes from the simulation.</p>
 <h2 id="heading-hold">Heading hold</h2>
 <p>There are no encoders, so the software can't see that a track lags behind. The gyro can. <code>heading_hold</code> compares
 the commanded turn rate with the measured one and adds a correction.</p>
@@ -342,8 +342,9 @@ tracks then stall now and then.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The sprocket radius (22 mm) and track separation (135 mm) are estimates. They are in both <code>controllers.yaml</code> and
-<code>rasptank.urdf.xacro</code>, so change them together.</p>
+<p>The track separation (123 mm between the middles of the tracks) is measured. It is in both <code>controllers.yaml</code> and
+<code>rasptank.urdf.xacro</code>, so change them together. <code>wheel_radius</code> in <code>controllers.yaml</code> stays at 22 mm, although the real
+sprocket is 25 mm: the speeds in m/s were measured with it, so it is only a unit.</p>
 </main>
 </div>
 </body>

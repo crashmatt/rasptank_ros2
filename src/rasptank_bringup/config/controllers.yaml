@@ -21,12 +21,12 @@ diff_drive_controller:
     left_wheel_names: ["left_track_joint"]
     right_wheel_names: ["right_track_joint"]
     # Must match rasptank_description/urdf/rasptank.urdf.xacro (MEASURE both).
-    wheel_radius: 0.022
-    wheel_separation: 0.135
+    wheel_radius: 0.022  # only a unit: speeds in m/s were measured with it. The real sprocket is 0.025
+    wheel_separation: 0.123
     # Skid-steer tracks slip when turning, so they turn slower than an ideal wheel pair.
     # Tune: command a 360 deg spin, measure the actual angle, multiply this by
     # (commanded / actual).
-    wheel_separation_multiplier: 3.0  # GUESS, from the simulation
+    wheel_separation_multiplier: 3.3  # GUESS, from the simulation
 
     # No encoders: odometry integrates the speed that the driver says the tracks should have, which
     # is not the commanded one when that is slower than they can go.

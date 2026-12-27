@@ -30,25 +30,25 @@
 <tr>
 <td><code>shoulder_pan_joint</code></td>
 <td>0</td>
-<td>-63° to 63°</td>
+<td>-55° to 55°</td>
 <td>Left</td>
-<td>Straight ahead (assumed)</td>
+<td>Straight ahead</td>
 <td>1</td>
 </tr>
 <tr>
 <td><code>shoulder_lift_joint</code></td>
 <td>1</td>
-<td>-63° to 45°</td>
+<td>-60° to 43°</td>
 <td>Up</td>
-<td>Upper arm 45° up, leaning forwards</td>
+<td>Upper arm 50° up, leaning forwards</td>
 <td>1</td>
 </tr>
 <tr>
 <td><code>wrist_flex_joint</code></td>
 <td>2</td>
-<td>-20° to 45°</td>
+<td>-17° to 38°</td>
 <td>Up</td>
-<td>At a right angle to the upper arm, so 45° down</td>
+<td>Bent 94° from the upper arm, so 44° down</td>
 <td>-1</td>
 </tr>
 <tr>
@@ -56,7 +56,7 @@
 <td>3</td>
 <td>-45° to 45°</td>
 <td>Open</td>
-<td>Half open (not measured)</td>
+<td>Pads about 25 mm apart</td>
 <td>1</td>
 </tr>
 <tr>
@@ -69,7 +69,8 @@
 </tr>
 </tbody>
 </table></div>
-<p>The directions were checked on the robot by moving each joint 10° and back. The angles at 0° were judged by eye.</p>
+<p>The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27.
+The camera's tilt has not been measured.</p>
 <p>Two settings affect direction, so take care which one you change:</p>
 <ul>
 <li><strong><code>direction</code> in <code>rasptank.ros2_control.xacro</code></strong> changes which way the servo turns.</li>
@@ -79,14 +80,67 @@
 symmetrical, so if you reverse <code>direction</code>, swap and negate the limits in both files.</p>
 <h2 id="from-angle-to-pulse">From angle to pulse</h2>
 <p>The PCA9685 sends each servo a pulse 50 times a second. Its width sets the angle:</p>
-<pre><code>pulse = 1500 µs + angle × direction × 11.1 µs per degree + center_offset_us
+<pre><code>pulse = 1500 µs + angle × direction × 1400 µs / range_deg + offset
 </code></pre>
+<p>The servos don't all turn as far as they are told, so each has its own <code>range_deg</code>: how far it really turns
+between 800 and 2200 µs. 126° is the value carried over from <code>pi_robot</code>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Joint</th>
+<th>Turned, of what it was told</th>
+<th><code>range_deg</code></th>
+<th><code>offset</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shoulder</td>
+<td>96%</td>
+<td>121</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Wrist</td>
+<td>84%</td>
+<td>106</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Base rotation</td>
+<td>90%</td>
+<td>113</td>
+<td>-12 µs</td>
+</tr>
+<tr>
+<td>Gripper</td>
+<td>100%</td>
+<td>126</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Camera</td>
+<td>Not measured</td>
+<td>126</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
 <ul>
-<li>That is 800 to 2200 µs over 126°, carried over from <code>pi_robot</code>.</li>
-<li>The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits.</li>
-<li>One step of the driver chip is about 4.9 µs, or 0.44°. That is the finest movement possible.</li>
+<li>The model agrees with the measured shoulder and wrist angles within about 2°, and the base within about 1°.</li>
+<li>The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits. The limits are the
+  range that was used before, converted to real angles.</li>
+<li>One step of the driver chip is about 4.9 µs, or 0.4°. That is the finest movement possible.</li>
 </ul>
-<p>To trim a joint that is slightly off at 0°, set its <code>center_offset_us</code>: 11 µs is about 1°.</p>
+<h2 id="measuring-a-joint-again">Measuring a joint again</h2>
+<p>With the robot software stopped, on the robot:</p>
+<pre><code class="language-bash">python3 tools/pose_arm.py                # all five to 0°, one after the other
+python3 tools/pose_arm.py shoulder=20    # one joint slowly to 20°, the others stay
+tools/release_servos.sh                  # let go: support the arm first
+</code></pre>
+<p>Servos that were limp jump to 0° first. Lay a phone with a level app along the link, and subtract the tilt of the
+robot's body. Compare several positions, not just one. <code>tools/pose_arm.py</code> has its own copy of the calibration at the
+top, so change both.</p>
 <h2 id="starting-and-stopping">Starting and stopping</h2>
 <ul>
 <li><strong>At start-up every servo goes to 0°</strong>, one after the other, half a second apart: camera, gripper, wrist, base
@@ -100,9 +154,56 @@ symmetrical, so if you reverse <code>direction</code>, swap and negate the limit
 <h2 id="limitations">Limitations</h2>
 <ul>
 <li><strong>Servos don't report their position.</strong> ROS shows the commanded position, even if the arm is blocked.</li>
-<li><strong>Nothing prevents collisions.</strong> In the model, the lowest shoulder position puts the gripper about 5 cm below
-  the floor.</li>
-<li>The arm lengths are estimates: 85 mm shoulder to wrist, 75 mm wrist to the base of the fingers.</li>
+<li><strong>Nothing prevents collisions.</strong> With the shoulder low and the wrist down, the gripper can hit the front of the
+  robot.</li>
+<li><strong>The gripper has about 6 mm of play at the pads.</strong> They first touch at about -35°, at the tips. Going on to -45°
+  takes up the play and gives some grip, but don't leave it pushing for long.</li>
+<li><strong>The gripper can't reach the floor.</strong> With the shoulder at its lowest, the fingertips are still about 25 mm above it.</li>
+</ul>
+<h2 id="dimensions">Dimensions</h2>
+<p>Measured from photos with a ruler on 2026-12-27, to within 2 to 5 mm.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shoulder pivot above the ground</td>
+<td>196 mm</td>
+</tr>
+<tr>
+<td>Shoulder pivot to wrist pivot</td>
+<td>120 mm</td>
+</tr>
+<tr>
+<td>Wrist pivot to fingertips: closed, 0°, open</td>
+<td>156, 149, 134 mm</td>
+</tr>
+<tr>
+<td>Fingers above the line through the wrist pivot</td>
+<td>12 mm</td>
+</tr>
+<tr>
+<td>Arm, to the right of the base's axis</td>
+<td>6 mm</td>
+</tr>
+<tr>
+<td>Base's axis, behind the front of the tracks</td>
+<td>64 mm</td>
+</tr>
+<tr>
+<td>Camera: above the ground, in front of the base's axis, to the right</td>
+<td>190, 47, 12 mm</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>The camera turns with the base of the arm.</strong></li>
+<li>Each finger hangs on two parallel links, 24 mm long, so it slides sideways and a little forwards as it closes.
+  In Gazebo the fingers don't do this, so the gripper only looks right there at 0°.</li>
 </ul>
 <h2 id="where-it-is-set">Where it is set</h2>
 <div class="table"><table>
@@ -114,11 +215,11 @@ symmetrical, so if you reverse <code>direction</code>, swap and negate the limit
 </thead>
 <tbody>
 <tr>
-<td>Channels, limits, pulse widths, trims, start order</td>
+<td>Channels, scales, offsets, start order</td>
 <td><code>src/rasptank_description/urdf/rasptank.ros2_control.xacro</code></td>
 </tr>
 <tr>
-<td>Lengths, neutral angles, axes</td>
+<td>Limits, lengths, neutral angles, axes</td>
 <td><code>src/rasptank_description/urdf/rasptank.urdf.xacro</code></td>
 </tr>
 <tr>

@@ -237,19 +237,18 @@ software can't know where the arm was.
 
 All of these are estimates or carried over, and need checking on the robot:
 
-- [ ] `sprocket_radius`, `track_separation` and the other dimensions in `rasptank.urdf.xacro`.
-  Keep `wheel_radius`/`wheel_separation` in `controllers.yaml` in step.
+- [x] Dimensions in `rasptank.urdf.xacro`: measured. Keep `wheel_separation` in `controllers.yaml` in step.
+  `wheel_radius` (0.022) is only a unit there, because the speeds were measured with it.
 - [x] Track friction and speed, per side: measured on laminate. Repeat for another floor (below).
 - [ ] `wheel_separation_multiplier` in `controllers.yaml`: a guess until turning is measured.
 - [x] Track sides and directions: tested on the robot, see [Tracks](docs/tracks.md).
-- [x] Arm and camera directions, and the arm's zero pose (by eye): checked on the robot.
-- [ ] Arm link lengths: compare the RViz model with the robot at 0°.
+- [x] Arm directions, angles and lengths: measured, see [Servos](docs/servos.md).
+- [ ] Camera tilt: only its direction has been checked.
 - [x] IMU mounting: measured by tilting the robot. The chip faces backwards (x back, y right, z up), and
   `rpy` on `imu_joint` accounts for it. Repeat if the board is moved.
 - [ ] Accelerometer `accel_offset_*` and `accel_scale_*` in `rasptank.ros2_control.xacro`: the offsets are a
   first estimate from three poses, and the scales are not measured. To do it fully, rest the robot
   with each axis up, then down. `offset = (up + down) / 2`, `scale = 9.80665 / ((up - down) / 2)`.
-- [ ] Servo `center_offset_us` trims (carried from `pi_robot`, currently 0).
 
 ### Track friction
 

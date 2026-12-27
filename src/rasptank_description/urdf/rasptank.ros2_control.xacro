@@ -72,12 +72,18 @@
   </xacro:macro>
 
   <xacro:macro name="servo_joints">
-    <!-- Started one by one in this order, each at mid-travel (0 deg). -->
-    <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="-45" max_limit="45"/>
-    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="-45" max_limit="45"/>
-    <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="-20" max_limit="45" direction="-1"/>
-    <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="-63" max_limit="63"/>
-    <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="-63" max_limit="45"/>
+    <!-- Started one by one in this order, each at 0 deg.
+         MEASURED on 2026-12-27 with tools/pose_arm.py: range_deg is how far the servo really turns
+         from min_us to max_us. 126 means exactly as told. The camera has not been measured.
+         offset puts the base straight ahead at 0. Limits come from rasptank.urdf.xacro. -->
+    <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="${-camera_limit}" max_limit="${camera_limit}"/>
+    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="${-gripper_limit}" max_limit="${gripper_limit}"/>
+    <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="${wrist_min}" max_limit="${wrist_max}"
+                       direction="-1" range_deg="106"/>
+    <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="${-pan_limit}" max_limit="${pan_limit}"
+                       range_deg="113" offset="-12"/>
+    <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="${shoulder_min}" max_limit="${shoulder_max}"
+                       range_deg="121"/>
   </xacro:macro>
 
   <xacro:macro name="imu_sensor">
