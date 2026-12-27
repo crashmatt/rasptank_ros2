@@ -1,7 +1,8 @@
 #!/bin/bash
 # Starts the status display, the status LEDs and the ultrasonic rangefinder at power-up. Run on the Pi, after building
 # the code, and again after changing ROS_DOMAIN_ID.
-# To remove them: sudo systemctl disable --now rasptank-display rasptank-leds rasptank-ultrasonic
+# Also restarts them when the tank's network address changes (rasptank-netwatch).
+# To remove them: sudo systemctl disable --now rasptank-netwatch rasptank-display rasptank-leds rasptank-ultrasonic
 set -eo pipefail
 cd "$(dirname "$0")/.."
 W=$PWD
@@ -49,6 +50,10 @@ Environment=ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST"
 install_unit rasptank-ultrasonic "RaspTank ultrasonic rangefinder" "$RANGE_BIN" \
   "ExecStartPre=/bin/bash -c 'for i in {1..30}; do ip route get 192.0.2.1 >/dev/null 2>&1 && break; sleep 1; done'"
 
+# Restarts the three above when an address changes, such as after unplugging the network cable.
+install_unit rasptank-netwatch "RaspTank restart on network change" "$W/tools/restart_on_network_change.sh" \
+  "User=root"
+
 # Ubuntu deletes a user's shared memory when their last login ends. ROS uses it between programs on the same
 # machine, so without this the display loses the distance as soon as somebody logs out.
 sudo mkdir -p /etc/systemd/logind.conf.d
@@ -56,5 +61,5 @@ printf '[Login]\nRemoveIPC=no\n' | sudo tee /etc/systemd/logind.conf.d/rasptank.
 sudo systemctl restart systemd-logind
 
 sudo systemctl daemon-reload
-sudo systemctl enable rasptank-display rasptank-leds rasptank-ultrasonic
-sudo systemctl restart --no-block rasptank-display rasptank-leds rasptank-ultrasonic
+sudo systemctl enable rasptank-display rasptank-leds rasptank-ultrasonic rasptank-netwatch
+sudo systemctl restart --no-block rasptank-display rasptank-leds rasptank-ultrasonic rasptank-netwatch

@@ -38,13 +38,14 @@ The LEDs need administrator rights. Their service takes care of that.
 
 ## Services
 
-`tools/install_services.sh` installs three programs that start at power-up, whether or not the robot software runs:
+`tools/install_services.sh` installs four programs that start at power-up, whether or not the robot software runs:
 
 | Service | Does |
 |---|---|
 | `rasptank-display` | Status display |
 | `rasptank-leds` | Status lights |
 | `rasptank-ultrasonic` | Publishes the distance |
+| `rasptank-netwatch` | Restarts the other three when the robot's network address changes |
 
 ```bash
 systemctl status rasptank-display              # is it running?
@@ -54,6 +55,10 @@ sudo systemctl disable --now rasptank-leds     # turn it off for good
 
 - The robot software itself does **not** start at power-up, because it moves the arm.
 - The ultrasonic service waits up to 30 s for the network. ROS only uses networks that are up when a program starts.
+- That is why `rasptank-netwatch` restarts the other three, for example when you unplug the network cable. The display
+  goes blank for a few seconds. It doesn't restart the robot software: stop and start that yourself.
+- The install script also sets `RemoveIPC=no`, in `/etc/systemd/logind.conf.d/rasptank.conf`. Without it, the display
+  loses the distance when somebody logs out.
 - Only one program can use the ultrasonic pins. So `bringup.launch.py` doesn't start its own copy while the
   service runs.
 - After changing `ROS_DOMAIN_ID`, run the install script again.
@@ -65,6 +70,15 @@ sudo systemctl disable --now rasptank-leds     # turn it off for good
   `sudo ufw allow from <robot address> proto udp`.
 - Wi-Fi and Ethernet have different addresses. Reserve the Wi-Fi address in your router, so that it doesn't change.
 - The Pi 4 supports 2.4 and 5 GHz. 5 GHz is faster, 2.4 GHz reaches further. For 5 GHz, the Wi-Fi country must be set.
+
+**Add a Wi-Fi network** for another location. This asks for the name and password, and works from the next restart:
+
+```bash
+sudo python3 tools/add_wifi.py
+```
+
+Without internet, the Pi's clock is wrong after power-up, and the robot ignores drive commands. Set it from the PC
+before starting the robot software: `ssh ubuntu@<robot address> "sudo date -s @$(date +%s.%N)"`.
 
 ## Updating the robot
 

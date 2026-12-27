@@ -92,7 +92,7 @@
 </table></div>
 <p>The LEDs need administrator rights. Their service takes care of that.</p>
 <h2 id="services">Services</h2>
-<p><code>tools/install_services.sh</code> installs three programs that start at power-up, whether or not the robot software runs:</p>
+<p><code>tools/install_services.sh</code> installs four programs that start at power-up, whether or not the robot software runs:</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -113,6 +113,10 @@
 <td><code>rasptank-ultrasonic</code></td>
 <td>Publishes the distance</td>
 </tr>
+<tr>
+<td><code>rasptank-netwatch</code></td>
+<td>Restarts the other three when the robot's network address changes</td>
+</tr>
 </tbody>
 </table></div>
 <pre><code class="language-bash">systemctl status rasptank-display              # is it running?
@@ -122,6 +126,10 @@ sudo systemctl disable --now rasptank-leds     # turn it off for good
 <ul>
 <li>The robot software itself does <strong>not</strong> start at power-up, because it moves the arm.</li>
 <li>The ultrasonic service waits up to 30 s for the network. ROS only uses networks that are up when a program starts.</li>
+<li>That is why <code>rasptank-netwatch</code> restarts the other three, for example when you unplug the network cable. The display
+  goes blank for a few seconds. It doesn't restart the robot software: stop and start that yourself.</li>
+<li>The install script also sets <code>RemoveIPC=no</code>, in <code>/etc/systemd/logind.conf.d/rasptank.conf</code>. Without it, the display
+  loses the distance when somebody logs out.</li>
 <li>Only one program can use the ultrasonic pins. So <code>bringup.launch.py</code> doesn't start its own copy while the
   service runs.</li>
 <li>After changing <code>ROS_DOMAIN_ID</code>, run the install script again.</li>
@@ -134,6 +142,11 @@ sudo systemctl disable --now rasptank-leds     # turn it off for good
 <li>Wi-Fi and Ethernet have different addresses. Reserve the Wi-Fi address in your router, so that it doesn't change.</li>
 <li>The Pi 4 supports 2.4 and 5 GHz. 5 GHz is faster, 2.4 GHz reaches further. For 5 GHz, the Wi-Fi country must be set.</li>
 </ul>
+<p><strong>Add a Wi-Fi network</strong> for another location. This asks for the name and password, and works from the next restart:</p>
+<pre><code class="language-bash">sudo python3 tools/add_wifi.py
+</code></pre>
+<p>Without internet, the Pi's clock is wrong after power-up, and the robot ignores drive commands. Set it from the PC
+before starting the robot software: <code>ssh ubuntu@&lt;robot address&gt; "sudo date -s @$(date +%s.%N)"</code>.</p>
 <h2 id="updating-the-robot">Updating the robot</h2>
 <pre><code class="language-bash">cd ~/rasptank_ros2 &amp;&amp; git pull
 source /opt/ros/jazzy/setup.bash
