@@ -49,6 +49,12 @@ Environment=ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST"
 install_unit rasptank-ultrasonic "RaspTank ultrasonic rangefinder" "$RANGE_BIN" \
   "ExecStartPre=/bin/bash -c 'for i in {1..30}; do ip route get 192.0.2.1 >/dev/null 2>&1 && break; sleep 1; done'"
 
+# Ubuntu deletes a user's shared memory when their last login ends. ROS uses it between programs on the same
+# machine, so without this the display loses the distance as soon as somebody logs out.
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nRemoveIPC=no\n' | sudo tee /etc/systemd/logind.conf.d/rasptank.conf >/dev/null
+sudo systemctl restart systemd-logind
+
 sudo systemctl daemon-reload
 sudo systemctl enable rasptank-display rasptank-leds rasptank-ultrasonic
 sudo systemctl restart --no-block rasptank-display rasptank-leds rasptank-ultrasonic
