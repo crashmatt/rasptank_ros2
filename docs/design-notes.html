@@ -200,11 +200,59 @@
 <h2 id="planned">Planned</h2>
 <ol>
 <li>Track test: which motor is on which side, and which way it turns. Then friction calibration.</li>
-<li>Battery voltage sensor, for example an INA260 at address <code>0x41</code>, with a monitor that warns and stops the tracks.</li>
+<li>Battery monitor with an INA228, see <a href="#battery-monitor-plan">below</a>.</li>
 <li>Line sensor.</li>
 <li>Checking the obstacle stop on the real floor. It works in simulation.</li>
 <li>Camera calibration, then optical flow to measure real movement.</li>
 </ol>
+<h2 id="battery-monitor-plan">Battery monitor plan</h2>
+<p>Not built yet. The limits are starting values for the 2S LiPo pack, to be checked on the bench supply.</p>
+<p><strong>Wiring:</strong> INA228 in the battery's positive wire, powered from 3.3 V, I2C address <code>0x41</code>.
+Its <code>ALERT</code> pin goes to <strong>GPIO 24</strong> (header pin 18), pulled up to 3.3 V, never to 5 V or the battery.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Pack voltage</th>
+<th>Who acts</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Warning</td>
+<td>Below 7.4 V, averaged</td>
+<td>Robot software</td>
+<td>Warn on the display and LEDs</td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>Below 7.0 V for 5 s</td>
+<td>Robot software</td>
+<td>Stop the tracks, keep warning</td>
+</tr>
+<tr>
+<td>Shutdown</td>
+<td>Below 6.6 V for 3 s</td>
+<td><code>ALERT</code> pin and Linux</td>
+<td>Shut the Pi down cleanly, even if ROS isn't running</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Pi side:</strong> <code>dtoverlay=gpio-shutdown,gpio_pin=24,active_low=1,gpio_pull=up,debounce=3000</code>.
+  The long debounce ignores short dips when the motors start. Check that it really waits 3 s.</li>
+<li><strong>Chip side:</strong> set the undervoltage limit <code>BUVL</code> (register <code>0x0F</code>, 3.125 mV per step) to 2112 for 6.6 V.
+  Leave the alert unlatched, so a short dip clears by itself.</li>
+<li><strong>The limit is lost whenever the chip loses power</strong>, and its default of 0 never alerts. A small service, separate
+  from ROS, sets it at every start and reads it back. If that fails, the display must say so.</li>
+<li><strong>USB power without a battery</strong> reads about 0 V. The service sets the limit only after seeing more than 6.8 V, and
+  clears it if the voltage drops below 4 V, before the 3 s are over.</li>
+<li><strong>What it can't do:</strong> it sees the whole pack, not each cell, and a shut-down Pi still leaves the pack connected.
+  A balance-lead alarm is still needed, and the pack must be unplugged.</li>
+</ul>
+<p><strong>Tests on the bench supply:</strong> lower the voltage slowly through each level, check that a dip under 3 s is ignored,
+repeat with ROS stopped, and start on USB power alone.</p>
 </main>
 </div>
 </body>
