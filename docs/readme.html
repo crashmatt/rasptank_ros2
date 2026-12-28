@@ -168,7 +168,7 @@ rate and JPEG quality are in <code>config/camera.yaml</code>.</p>
 <li>White balance is set for indoor light. See <code>AwbMode</code> in the same file for daylight.</li>
 <li>If no images reach the PC, check its firewall: <code>ufw</code> blocks ROS traffic from the robot unless allowed,
   e.g. <code>sudo ufw allow from &lt;robot address&gt; proto udp</code>.</li>
-<li>The lens is not calibrated yet, so <code>/camera/camera_info</code> holds no calibration.</li>
+<li>The lens is calibrated for 640 x 480. <code>/camera/camera_info</code> holds the result.</li>
 </ul>
 <h2 id="ultrasonic-rangefinder">Ultrasonic rangefinder</h2>
 <p><code>/ultrasonic/range</code> (<code>sensor_msgs/Range</code>, 10 Hz, 0.02 to 4 m) from <code>ultrasonic_node</code>, started by
@@ -362,7 +362,7 @@ the speed, and prints <code>min_duty</code> and <code>max_wheel_velocity</code>:
 <li>✅ Model, hardware plugins with mock mode, controllers, teleop</li>
 <li>✅ IMU: MPU6050 → bias removal → <code>imu_filter_madgwick</code> (sensor driver checked on the robot, filters in mock and simulation only)</li>
 <li>✅ Ultrasonic → <code>sensor_msgs/Range</code>. Next, the IR line sensor</li>
-<li>✅ Camera (<code>camera_ros</code>). Next, calibrate the lens, then vision nodes ported from <code>pi_robot/image_process</code></li>
+<li>✅ Camera (<code>camera_ros</code>), with its lens calibrated. Next, vision nodes ported from <code>pi_robot/image_process</code></li>
 <li>Odometry: ✅ <code>robot_localization</code> EKF with tracks + gyro. Next, add optical flow (from <code>pi_robot/tools/optical_flow.py</code>)</li>
 <li>✅ Display, LEDs. Next, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)</li>
 </ol>

@@ -1,0 +1,20 @@
+image_width: 640
+image_height: 480
+camera_name: ov5647__base_soc_i2c0mux_i2c_1_ov5647_36_640x480
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [604.25219, 0, 319.53631, 0, 604.20821, 244.68796, 0, 0, 1]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [0.1146598, -0.22354, 0.00029082042, -0.0007904842, 0]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [612.13751, 0, 318.64359, 0, 0, 611.95227, 244.27672, 0, 0, 0, 1, 0]

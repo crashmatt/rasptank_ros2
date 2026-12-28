@@ -71,7 +71,7 @@ rate and JPEG quality are in `config/camera.yaml`.
 - White balance is set for indoor light. See `AwbMode` in the same file for daylight.
 - If no images reach the PC, check its firewall: `ufw` blocks ROS traffic from the robot unless allowed,
   e.g. `sudo ufw allow from <robot address> proto udp`.
-- The lens is not calibrated yet, so `/camera/camera_info` holds no calibration.
+- The lens is calibrated for 640 x 480. `/camera/camera_info` holds the result.
 
 ## Ultrasonic rangefinder
 
@@ -292,7 +292,7 @@ Restart bringup without `raw_track_duty` afterwards.
 1. ✅ Model, hardware plugins with mock mode, controllers, teleop
 2. ✅ IMU: MPU6050 → bias removal → `imu_filter_madgwick` (sensor driver checked on the robot, filters in mock and simulation only)
 3. ✅ Ultrasonic → `sensor_msgs/Range`. Next, the IR line sensor
-4. ✅ Camera (`camera_ros`). Next, calibrate the lens, then vision nodes ported from `pi_robot/image_process`
+4. ✅ Camera (`camera_ros`), with its lens calibrated. Next, vision nodes ported from `pi_robot/image_process`
 5. Odometry: ✅ `robot_localization` EKF with tracks + gyro. Next, add optical flow (from `pi_robot/tools/optical_flow.py`)
 6. ✅ Display, LEDs. Next, behaviours (line following, tracking, obstacle avoidance), browser UI (Foxglove)
 

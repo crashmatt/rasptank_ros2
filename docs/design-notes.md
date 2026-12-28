@@ -9,7 +9,7 @@ What has been tested, what is still an estimate, and why things were built this 
 | Pi, ROS, Wi-Fi | ✅ | |
 | Servos and their directions | ✅ | One joint at a time, light load |
 | IMU, mounting and offsets | ✅ | Offsets are a first estimate |
-| Camera | ✅ | Lens not calibrated |
+| Camera | ✅ | Lens calibrated at 640 x 480. Tilt angle not measured |
 | Ultrasonic sensor | ✅ | Checked by eye at 30 cm and 3 m |
 | Display | ✅ | |
 | RGB LEDs | Partly | Colours and order checked. Status colours only checked in a log |
@@ -57,7 +57,7 @@ What has been tested, what is still an estimate, and why things were built this 
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
 4. Checking the obstacle stop on the real floor. It works in simulation.
-5. Camera calibration, then optical flow to measure real movement.
+5. Camera tilt angle, then optical flow to measure real movement.
 
 ## Battery monitor plan
 

@@ -15,3 +15,5 @@ camera:
     # Brightness in a dim room is limited by the frame time: 100000 (10 per second) is brighter,
     # with more motion blur. ExposureValue can't help there.
     frame_id: camera_optical_frame
+    # Lens calibration, from tools/calibrate_camera.py. Only valid for 640 x 480.
+    camera_info_url: package://rasptank_bringup/config/ov5647_640x480.yaml

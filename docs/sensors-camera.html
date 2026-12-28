@@ -54,13 +54,49 @@
 <li><strong>Over Wi-Fi, use <code>/camera/image_raw/compressed</code>.</strong> Uncompressed video at this size and rate needs well over
   100 Mbit/s.</li>
 <li>For daylight outdoors, use <code>AwbMode: 5</code>.</li>
-<li>The lens is not calibrated, so the picture can't be used for measuring yet.</li>
 <li>At the arm's middle position, the gripper hangs into the picture.</li>
 </ul>
 <p><strong>The packaged camera library doesn't work on this Pi.</strong> Part of it runs in a separate helper process, which crashes
 before the first picture. <code>tools/build_libcamera_pi.sh</code> builds the library on the Pi, in <code>~/libcamera_rpi</code>, where the
 helper isn't needed. Run it again if a system update changes the version of <code>ros-jazzy-libcamera</code>.</p>
 <p>Settings: <code>src/rasptank_bringup/config/camera.yaml</code>.</p>
+<h3 id="lens-calibration">Lens calibration</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Measured on 2026-12-28</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Focal length</td>
+<td>604 pixels</td>
+</tr>
+<tr>
+<td>View angle</td>
+<td>55° across, 43° up and down</td>
+</tr>
+<tr>
+<td>Error on pictures not used for the calculation</td>
+<td>0.27 pixels</td>
+</tr>
+<tr>
+<td>Repeatability, from random halves of the 40 pictures</td>
+<td>About 2 pixels, or 0.2°</td>
+</tr>
+</tbody>
+</table></div>
+<p>The result is in <code>src/rasptank_bringup/config/ov5647_640x480.yaml</code>. It is only valid for 640 x 480. Repeat it after
+changing the picture size or turning the lens to focus.</p>
+<p>To repeat it, run <code>tools/camera_only.sh</code> on the robot, and on the PC:</p>
+<pre><code class="language-bash">source /opt/ros/jazzy/setup.bash
+python3 tools/calibrate_camera.py --pictures 40 --out new.yaml
+</code></pre>
+<p>The PC's screen shows the board, so nothing has to be printed. Move the PC: near and far, into every corner of the
+picture, and tilted. Hold still each time. The panel beside the board shows what is missing.
+Copy the numbers into the file above, but keep its <code>camera_name</code>. ROS warns if the name doesn't match the camera.
+For a phone's camera, add <code>--source http://PHONE:8080/video</code>.</p>
 <h2 id="ultrasonic-distance-sensor">Ultrasonic distance sensor</h2>
 <div class="table"><table>
 <thead>
