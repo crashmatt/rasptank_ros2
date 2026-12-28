@@ -186,10 +186,10 @@ ros2 run rasptank_bringup pick_up.py            # the same, then grips it and li
   sending the distance it wants on `/drive/approach`. Half a second after the last message, 25 cm applies again.
 - `approach_object.py` stops if the ultrasonic sensor never sees the object. That includes things lower than about 5 cm.
   Once the sensor has seen it, a narrow object may slip out of the beam sideways: then the camera takes over.
-- `pick_up.py` is for upright things up to 3 cm wide and 8 to 13 cm high. It refuses wider ones. In the simulation it
+- `pick_up.py` is for upright things up to 3 cm wide and 9 to 12 cm high. It refuses wider ones. In the simulation it
   lifted a stick of 22 x 22 x 120 mm.
-- **Before the first pick-up on the real robot, check the space between the upper arm and the camera.** The arm goes
-  down until it is nearly level, right above the camera, and the simulation doesn't notice if they touch.
+- For a pick-up the upper arm goes down until it is nearly level. The camera then fits between its two side plates, so
+  they don't collide. The model has the arm as one solid bar, which looks as if they did.
 - Checks: start the simulation with `objects:=true`, then `ros2 run rasptank_sim check_face.py`, `check_approach.py`
   (also with `--turned` or `--low`) or `check_pick_up.py` (also with `--turned` or `--wide`).
 

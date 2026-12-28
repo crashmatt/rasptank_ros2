@@ -98,7 +98,7 @@ top, so change both.
 
 - **Servos don't report their position.** ROS shows the commanded position, even if the arm is blocked.
 - **Nothing prevents collisions.** With the shoulder low and the wrist down, the gripper can hit the front of the
-  robot. Below about -40° the upper arm is nearly level and may touch the camera: not checked yet.
+  robot. The camera is safe: it fits between the two side plates of the upper arm.
 - **The gripper has about 6 mm of play at the pads.** They first touch at about -35°, at the tips. Going on to -45°
   takes up the play and gives some grip, but don't leave it pushing for long.
 - **The gripper can't reach the floor.** With the shoulder at its lowest, the fingertips are still about 25 mm above it.

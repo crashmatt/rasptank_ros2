@@ -4,7 +4,7 @@
     ros2 run rasptank_bringup pick_up.py                              # the nearest object
     ros2 run rasptank_bringup pick_up.py --ros-args -p what:=green
 
-For upright things up to 3 cm wide and 8 to 13 cm high: the gripper opens to 39 mm, and the ultrasonic sensor
+For upright things up to 3 cm wide and 9 to 12 cm high: the gripper opens to 39 mm, and the ultrasonic sensor
 looks over anything lower. It drives up like approach_object.py, lowers the open gripper just before the object, moves
 it forward around the object, closes and lifts. The ultrasonic sensor then tells whether the object is gone from the
 floor. Nothing measures the force: it closes 8 mm further than the object's width. Ctrl+C stops it where it is.
@@ -66,9 +66,9 @@ def reach(r, z, length):
     return shoulder, wrist
 
 
-def plan(near, width, heights=(0.080, 0.075, 0.070, 0.065, 0.060), before=0.02, beyond=0.008, steps=6):
+def plan(near, width, heights=(0.065, 0.070, 0.060, 0.075, 0.080), before=0.02, beyond=0.008, steps=6):
     """[(shoulder, wrist)]: first with the fingertips just before the object, then around it. near is r of its near
-    side. As high as possible, because that keeps the arm away from the camera. None if it is out of reach."""
+    side. The real fingertips were measured 8 mm higher than calculated. None if it is out of reach."""
     length = tool_length(OPEN)
     first, last = near - before, near + width / 2 + beyond
     for z in heights:

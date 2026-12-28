@@ -41,7 +41,7 @@ def test_the_plan_goes_straight_at_the_object():
         assert all(-60 <= s <= 43 and -17 <= w <= 38 for s, w in way)
         # The palm stays behind the object
         palm = [pu.hand(*pose, pu.PALM + 0.017) for pose in way]
-        assert all(r < near or z > 0.13 for r, z in palm)
+        assert all(r < near or z > 0.12 for r, z in palm)
 
 
 def test_coming_down_the_palm_stays_behind_the_object():
