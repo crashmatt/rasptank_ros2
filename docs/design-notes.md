@@ -56,5 +56,5 @@ What has been tested, what is still an estimate, and why things were built this 
 1. Track test: which motor is on which side, and which way it turns. Then friction calibration.
 2. Battery voltage sensor, for example an INA260 at address `0x41`, with a monitor that warns and stops the tracks.
 3. Line sensor.
-4. Stopping at obstacles with the ultrasonic sensor.
+4. Checking the obstacle stop on the real floor. It works in simulation.
 5. Camera calibration, then optical flow to measure real movement.

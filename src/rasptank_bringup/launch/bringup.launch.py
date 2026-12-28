@@ -50,6 +50,10 @@ def generate_launch_description():
     heading_hold = AndSubstitution(
         AndSubstitution(LaunchConfiguration('heading_hold'), use_ekf),
         NotSubstitution(raw_track_duty))  # it would disturb the track calibration
+    # Commands arrive on /cmd_vel and pass through obstacle_stop, then heading_hold. Either can be off.
+    obstacle_stop = AndSubstitution(
+        LaunchConfiguration('obstacle_stop'), NotSubstitution(raw_track_duty))
+    checked_cmd = IfElseSubstitution(obstacle_stop, '/cmd_vel_checked', '/cmd_vel')
     controllers_file = PathJoinSubstitution([bringup_pkg, 'config', 'controllers.yaml'])
     robot_description = ParameterValue(
         Command([
@@ -69,7 +73,7 @@ def generate_launch_description():
         arguments=['diff_drive_controller', '--controller-manager', '/controller_manager',
                    # With "=", or the spawner takes -p for an option of its own.
                    ['--controller-ros-args=-r /diff_drive_controller/cmd_vel:=', IfElseSubstitution(
-                       heading_hold, '/diff_drive_controller/cmd_vel', '/cmd_vel')],
+                       heading_hold, '/diff_drive_controller/cmd_vel', checked_cmd)],
                    ['--controller-ros-args=-p enable_odom_tf:=', IfElseSubstitution(use_ekf, 'false', 'true')]],
         output='screen')
     imu_spawner = Node(package='controller_manager', executable='spawner',
@@ -89,6 +93,9 @@ def generate_launch_description():
         DeclareLaunchArgument('heading_hold', default_value='true',
                               description='Correct veering and under-turning with the IMU '
                                           '(always off with mock hardware)'),
+        DeclareLaunchArgument('obstacle_stop', default_value='true',
+                              description='Stop before obstacles seen by the ultrasonic sensor. Without '
+                                          'its readings, the robot does not drive forwards'),
         DeclareLaunchArgument('raw_track_duty', default_value='false',
                               description='true: no friction compensation, for calibrate_tracks.py'),
         DeclareLaunchArgument('use_sim', default_value='false',
@@ -119,11 +126,16 @@ def generate_launch_description():
              arguments=CONTROLLERS + ['--controller-manager', '/controller_manager'],
              output='screen'),
 
-        # Commands arrive on /cmd_vel (geometry_msgs/TwistStamped). They go through heading_hold,
-        # or straight to the drive controller when that is off.
+        Node(package='rasptank_control', executable='obstacle_stop', name='obstacle_stop',
+             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'obstacle_stop.yaml'])],
+             remappings=[('cmd_vel', '/cmd_vel'),
+                         ('cmd_vel_out', '/cmd_vel_checked'),
+                         ('range', '/ultrasonic/range')],
+             condition=IfCondition(obstacle_stop),
+             output='screen'),
         Node(package='rasptank_control', executable='heading_hold', name='heading_hold',
              parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'heading_hold.yaml'])],
-             remappings=[('cmd_vel', '/cmd_vel'),
+             remappings=[('cmd_vel', checked_cmd),
                          ('cmd_vel_out', '/diff_drive_controller/cmd_vel'),
                          ('imu', '/imu/data')],
              condition=IfCondition(heading_hold),

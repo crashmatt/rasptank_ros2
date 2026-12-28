@@ -96,6 +96,7 @@ two. Launch with <code>heading_hold:=false</code> to see the robot without that 
 <h3 id="automatic-check">Automatic check</h3>
 <p>With the simulation running:</p>
 <pre><code class="language-bash">ros2 run rasptank_sim check_sim.py
+ros2 run rasptank_sim check_obstacle.py   # restart the simulation first: it starts from the origin
 </code></pre>
 <p>It takes about a minute and compares Gazebo's true pose with odometry and the IMU: resting level,
 gyro bias, driving straight, stopping when commands stop, turning, and arm positions. <code>INFO</code> lines

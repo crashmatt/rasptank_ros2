@@ -64,6 +64,7 @@ With the simulation running:
 
 ```bash
 ros2 run rasptank_sim check_sim.py
+ros2 run rasptank_sim check_obstacle.py   # restart the simulation first: it starts from the origin
 ```
 
 It takes about a minute and compares Gazebo's true pose with odometry and the IMU: resting level,

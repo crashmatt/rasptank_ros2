@@ -81,6 +81,7 @@ rate and JPEG quality are in `config/camera.yaml`.
 - `inf` means nothing in range. If the sensor doesn't answer at all, nothing is published and a
   warning is logged, so code that relies on it must check the age of the last message.
 - Soft, thin or angled objects may not echo. Don't rely on it alone to avoid obstacles.
+- The `obstacle_stop` node uses it to stop the robot, see [Obstacle stop](#obstacle-stop).
 - Mock hardware always reports 1 m. It is not simulated in Gazebo.
 - `tools/install_services.sh` makes it start at power-up on the Pi. `bringup.launch.py` then uses that
   one instead of starting its own, also with mock hardware.
@@ -157,9 +158,19 @@ ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 
 Just the model with joint sliders: `ros2 launch rasptank_description display.launch.py`.
 
+## Obstacle stop
+
+`/cmd_vel` first goes through the `obstacle_stop` node, which slows the robot down and stops it before what the
+ultrasonic sensor sees. Reversing and turning are not limited.
+
+- Settings: `rasptank_bringup/config/obstacle_stop.yaml`. Turn it off with `obstacle_stop:=false`.
+- It uses the nearest of the last three readings. Without readings for 0.5 s, it doesn't drive forwards.
+- `/drive/obstacle` is true while it holds the robot back.
+- It is off with `raw_track_duty:=true`, for the track measurements.
+
 ## Heading hold
 
-`/cmd_vel` goes through the `heading_hold` node, which compares the commanded turn rate with the gyro
+The commands then go through the `heading_hold` node, which compares the commanded turn rate with the gyro
 and corrects the difference. So the robot drives straight and turns by the commanded amount despite
 uneven or slipping tracks. Tune the tracks first (`calibrate_tracks.py`); this handles what is left.
 

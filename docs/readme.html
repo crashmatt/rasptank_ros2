@@ -177,6 +177,7 @@ rate and JPEG quality are in <code>config/camera.yaml</code>.</p>
 <li><code>inf</code> means nothing in range. If the sensor doesn't answer at all, nothing is published and a
   warning is logged, so code that relies on it must check the age of the last message.</li>
 <li>Soft, thin or angled objects may not echo. Don't rely on it alone to avoid obstacles.</li>
+<li>The <code>obstacle_stop</code> node uses it to stop the robot, see <a href="#obstacle-stop">Obstacle stop</a>.</li>
 <li>Mock hardware always reports 1 m. It is not simulated in Gazebo.</li>
 <li><code>tools/install_services.sh</code> makes it start at power-up on the Pi. <code>bringup.launch.py</code> then uses that
   one instead of starting its own, also with mock hardware.</li>
@@ -251,8 +252,17 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 </code></pre>
 <p>Just the model with joint sliders: <code>ros2 launch rasptank_description display.launch.py</code>.</p>
+<h2 id="obstacle-stop">Obstacle stop</h2>
+<p><code>/cmd_vel</code> first goes through the <code>obstacle_stop</code> node, which slows the robot down and stops it before what the
+ultrasonic sensor sees. Reversing and turning are not limited.</p>
+<ul>
+<li>Settings: <code>rasptank_bringup/config/obstacle_stop.yaml</code>. Turn it off with <code>obstacle_stop:=false</code>.</li>
+<li>It uses the nearest of the last three readings. Without readings for 0.5 s, it doesn't drive forwards.</li>
+<li><code>/drive/obstacle</code> is true while it holds the robot back.</li>
+<li>It is off with <code>raw_track_duty:=true</code>, for the track measurements.</li>
+</ul>
 <h2 id="heading-hold">Heading hold</h2>
-<p><code>/cmd_vel</code> goes through the <code>heading_hold</code> node, which compares the commanded turn rate with the gyro
+<p>The commands then go through the <code>heading_hold</code> node, which compares the commanded turn rate with the gyro
 and corrects the difference. So the robot drives straight and turns by the commanded amount despite
 uneven or slipping tracks. Tune the tracks first (<code>calibrate_tracks.py</code>); this handles what is left.</p>
 <ul>

@@ -110,6 +110,10 @@
 <td>Drive commands (<code>TwistStamped</code>). Publish here</td>
 </tr>
 <tr>
+<td><code>/cmd_vel_checked</code></td>
+<td>Commands after the obstacle stop</td>
+</tr>
+<tr>
 <td><code>/diff_drive_controller/cmd_vel</code></td>
 <td>Commands after heading correction</td>
 </tr>
@@ -132,6 +136,10 @@
 <tr>
 <td><code>/camera/image_raw/compressed</code></td>
 <td>Video</td>
+</tr>
+<tr>
+<td><code>/drive/obstacle</code></td>
+<td>True while an obstacle, or a missing distance reading, stops the robot</td>
 </tr>
 <tr>
 <td><code>/drive/stuck</code></td>
@@ -181,6 +189,11 @@
 <td>Corrects veering with the gyro</td>
 </tr>
 <tr>
+<td><code>obstacle_stop</code></td>
+<td><code>true</code></td>
+<td>Stops before obstacles seen by the distance sensor</td>
+</tr>
+<tr>
 <td><code>use_camera</code></td>
 <td>On with real hardware</td>
 <td></td>
@@ -228,6 +241,10 @@ drive controller. See <a href="imu-odometry.html">IMU and position</a>.</p>
 <tr>
 <td><code>rasptank_bringup/config/heading_hold.yaml</code></td>
 <td>Heading correction</td>
+</tr>
+<tr>
+<td><code>rasptank_bringup/config/obstacle_stop.yaml</code></td>
+<td>Obstacle stop</td>
 </tr>
 <tr>
 <td><code>rasptank_bringup/config/imu.yaml</code></td>

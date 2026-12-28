@@ -221,6 +221,54 @@ its stiction.</p>
 </tr>
 </tbody>
 </table></div>
+<h3 id="current">Current</h3>
+<p>Measured on the bench supply at 8.00 V, 28 December 2026. These are averages: the supply updates its display about twice
+a second, so short peaks don't show.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Total</th>
+<th>Extra for the tracks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Standing, servos limp</td>
+<td>0.34 to 0.39 A</td>
+<td></td>
+</tr>
+<tr>
+<td>Standing, servos holding</td>
+<td>0.46 A</td>
+<td></td>
+</tr>
+<tr>
+<td>Off the ground, one track at 40%</td>
+<td>0.50 A</td>
+<td>0.12 A, left and right</td>
+</tr>
+<tr>
+<td>Off the ground, one track at 60%</td>
+<td>0.51 / 0.55 A</td>
+<td>0.14 A left, 0.19 A right</td>
+</tr>
+<tr>
+<td>Turning on the spot on smooth laminate, 42 / 49% power</td>
+<td>1.00 A at most</td>
+<td>0.44 to 0.51 A for both</td>
+</tr>
+</tbody>
+</table></div>
+<p>That is roughly 0.5 A in each motor while turning, and about 1 W of heat in the L298P. By its datasheet it loses about
+2.5 V at 1 A and 3.7 V at 2 A, and allows 2 A per motor. Both motors share the chip, so more than about 1 A in each for
+a long time would make it hot. Current on a rough mat, or with a blocked track, is not measured.</p>
+<p><code>tools/read_meter.py</code> read the supply's display through a camera:</p>
+<pre><code class="language-bash">tools/phone_login.py    # once, if the phone app asks for a login
+tools/read_meter.py --source http://PHONE:8080/video --seconds 60 current.csv
+</code></pre>
+<p>It works with the Android app IP Webcam, or without <code>--source</code> with the laptop's camera. It is made for a supply with two
+rows of four red digits, volts above amps. Give the set voltage with <code>--expect</code> if it isn't 8 V.</p>
 <h2 id="friction-settings">Friction settings</h2>
 <div class="table"><table>
 <thead>

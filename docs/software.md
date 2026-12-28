@@ -38,12 +38,14 @@ The first three are plugins for `ros2_control`, the standard ROS system for robo
 | Topic | Contents |
 |---|---|
 | `/cmd_vel` | Drive commands (`TwistStamped`). Publish here |
+| `/cmd_vel_checked` | Commands after the obstacle stop |
 | `/diff_drive_controller/cmd_vel` | Commands after heading correction |
 | `/diff_drive_controller/odom` | Movement according to the motor commands |
 | `/odometry/filtered` | Best position estimate |
 | `/imu/data_raw`, `/imu/data_unbiased`, `/imu/data` | IMU: raw, bias removed, with roll and pitch |
 | `/joint_states` | Track and servo positions, as commanded |
 | `/camera/image_raw/compressed` | Video |
+| `/drive/obstacle` | True while an obstacle, or a missing distance reading, stops the robot |
 | `/drive/stuck` | True after the tracks were stopped because the robot didn't turn |
 | `/ultrasonic/range` | Distance |
 | `/leds/left`, `/leds/right` | LED colours from other programs |
@@ -61,6 +63,7 @@ For `ros2 launch rasptank_bringup bringup.launch.py`:
 | `rviz` | `true` | Use `false` on the robot |
 | `use_imu` | `true` | `false`: also turns off heading hold and the position filter |
 | `heading_hold` | `true` | Corrects veering with the gyro |
+| `obstacle_stop` | `true` | Stops before obstacles seen by the distance sensor |
 | `use_camera` | On with real hardware | |
 | `use_ultrasonic` | On, unless its service runs or in the simulation | |
 | `raw_track_duty` | `false` | `true`: only for `calibrate_tracks.py` |
@@ -77,6 +80,7 @@ drive controller. See [IMU and position](imu-odometry.md).
 | `rasptank_description/urdf/rasptank.urdf.xacro` | Dimensions, joint axes, sensor positions |
 | `rasptank_bringup/config/controllers.yaml` | Speed limits, controllers |
 | `rasptank_bringup/config/heading_hold.yaml` | Heading correction |
+| `rasptank_bringup/config/obstacle_stop.yaml` | Obstacle stop |
 | `rasptank_bringup/config/imu.yaml` | Gyro bias, roll and pitch filter |
 | `rasptank_bringup/config/ekf.yaml` | Position filter |
 | `rasptank_bringup/config/camera.yaml` | Camera |

@@ -10,7 +10,8 @@ see the [README](README.md) and the [guides](docs/index.html) (open that file in
 
 - **The arm moves by itself when the robot software starts.** All five servos go to mid-travel, one after
   the other. Keep hands, cables and faces clear.
-- **Nothing stops the robot at obstacles or edges.** The distance sensor only measures.
+- **It stops by itself only for what the distance sensor sees straight ahead.** It doesn't notice stairs and edges, low
+  or soft objects, or anything beside or behind it. Tested in simulation only so far, so stay ready to stop it.
 - **Nothing stops the arm from hitting the floor or the robot itself.** Make small moves.
 - **To stop everything, switch off or unplug the power.** The arm then drops.
 
@@ -108,6 +109,10 @@ Click in that terminal and **hold** a key:
 The robot stops by itself about half a second after the last command, so letting go of the key stops it.
 This command starts at 0.25 m/s. The robot can't go steadily slower than about 0.2 m/s, and
 the limit is 0.4 m/s. After it stops it rolls on a little, so leave it room.
+
+About 60 cm before an obstacle it slows down, and it stops about 25 to 30 cm away. It can still turn and reverse
+there. If it won't drive forwards, look at the distance on the display: something may be in front of the sensor, such
+as the lowered gripper, or there may be no reading (`--`).
 
 ### Arm, gripper and camera tilt
 

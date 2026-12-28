@@ -25,6 +25,8 @@ def generate_launch_description():
                               description='true: no stiction, belts run at the commanded speed'),
         DeclareLaunchArgument('heading_hold', default_value='true',
                               description='Correct veering and under-turning with the IMU'),
+        DeclareLaunchArgument('obstacle_stop', default_value='true',
+                              description='Stop before obstacles seen by the ultrasonic sensor'),
         DeclareLaunchArgument('raw_track_duty', default_value='false',
                               description='true: for calibrate_tracks.py (see bringup)'),
         DeclareLaunchArgument('world', default_value=PathJoinSubstitution(
@@ -37,11 +39,12 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PathJoinSubstitution([FindPackageShare('ros_gz_sim'), 'launch', 'gz_sim.launch.py']),
             launch_arguments={
-                'gz_args': [IfElseSubstitution(gui, '-r ', '-r -s '), LaunchConfiguration('world')],
+                'gz_args': [IfElseSubstitution(gui, '-r ', '-r -s --headless-rendering '), LaunchConfiguration('world')],
                 'on_exit_shutdown': 'true',
             }.items()),
         Node(package='ros_gz_bridge', executable='parameter_bridge',
              arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+                        '/sim/ultrasonic@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
                         '/sim/left_belt_speed@std_msgs/msg/Float64]gz.msgs.Double',
                         '/sim/right_belt_speed@std_msgs/msg/Float64]gz.msgs.Double'],
              output='screen'),
@@ -57,11 +60,14 @@ def generate_launch_description():
                   'use_sim_time': True}],
              output='screen'),
 
+        Node(package='rasptank_sim', executable='scan_to_range', output='screen'),
+
         # Gazebo provides the controller manager; everything else is the normal bringup.
         IncludeLaunchDescription(
             PathJoinSubstitution(
                 [FindPackageShare('rasptank_bringup'), 'launch', 'bringup.launch.py']),
             launch_arguments={'use_sim': 'true', 'rviz': gui,
                               'heading_hold': LaunchConfiguration('heading_hold'),
+                              'obstacle_stop': LaunchConfiguration('obstacle_stop'),
                               'raw_track_duty': LaunchConfiguration('raw_track_duty')}.items()),
     ])

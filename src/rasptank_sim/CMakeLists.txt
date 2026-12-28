@@ -19,8 +19,11 @@ target_include_directories(track_motors PRIVATE include)
 target_link_libraries(track_motors rasptank_hardware::rasptank_hardware)
 ament_target_dependencies(track_motors hardware_interface rclcpp sensor_msgs std_msgs)
 
-install(TARGETS track_motors DESTINATION lib/${PROJECT_NAME})
-install(PROGRAMS test/check_sim.py DESTINATION lib/${PROJECT_NAME})
+add_executable(scan_to_range src/scan_to_range_node.cpp)
+ament_target_dependencies(scan_to_range rclcpp sensor_msgs)
+
+install(TARGETS track_motors scan_to_range DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS test/check_sim.py test/check_obstacle.py DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch worlds DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)

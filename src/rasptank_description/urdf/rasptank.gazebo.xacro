@@ -54,6 +54,24 @@
     </sensor>
   </gazebo>
 
+  <!-- Ultrasonic rangefinder: the nearest ray of a flat fan as wide as its cone. scan_to_range in
+       rasptank_sim makes the real sensor's message of it. -->
+  <gazebo reference="ultrasonic_link">
+    <sensor name="ultrasonic" type="gpu_lidar">
+      <topic>/sim/ultrasonic</topic>
+      <gz_frame_id>ultrasonic_link</gz_frame_id>
+      <always_on>true</always_on>
+      <update_rate>10</update_rate>
+      <lidar>
+        <scan>
+          <horizontal><samples>15</samples><min_angle>-0.13</min_angle><max_angle>0.13</max_angle></horizontal>
+        </scan>
+        <range><min>0.02</min><max>4.0</max></range>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.003</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
   <!-- Runs the controller manager inside Gazebo. -->
   <gazebo>
     <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">

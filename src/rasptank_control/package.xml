@@ -3,7 +3,7 @@
 <package format="3">
   <name>rasptank_control</name>
   <version>0.1.0</version>
-  <description>Motion control for the Adeept RaspTank Pro: IMU heading hold.</description>
+  <description>Motion control for the Adeept RaspTank Pro: IMU heading hold and stopping at obstacles.</description>
   <maintainer email="noreply@example.com">crashmatt</maintainer>
   <license>MIT</license>
 

@@ -93,6 +93,33 @@ Power needed to turn the robot on one track, which also drags the other one side
 | Smooth plastic | 38% | 46% |
 | Woven mat | About 60%, and once more than 70% | Not measured |
 
+### Current
+
+Measured on the bench supply at 8.00 V, 28 December 2026. These are averages: the supply updates its display about twice
+a second, so short peaks don't show.
+
+| | Total | Extra for the tracks |
+|---|---|---|
+| Standing, servos limp | 0.34 to 0.39 A | |
+| Standing, servos holding | 0.46 A | |
+| Off the ground, one track at 40% | 0.50 A | 0.12 A, left and right |
+| Off the ground, one track at 60% | 0.51 / 0.55 A | 0.14 A left, 0.19 A right |
+| Turning on the spot on smooth laminate, 42 / 49% power | 1.00 A at most | 0.44 to 0.51 A for both |
+
+That is roughly 0.5 A in each motor while turning, and about 1 W of heat in the L298P. By its datasheet it loses about
+2.5 V at 1 A and 3.7 V at 2 A, and allows 2 A per motor. Both motors share the chip, so more than about 1 A in each for
+a long time would make it hot. Current on a rough mat, or with a blocked track, is not measured.
+
+`tools/read_meter.py` read the supply's display through a camera:
+
+```bash
+tools/phone_login.py    # once, if the phone app asks for a login
+tools/read_meter.py --source http://PHONE:8080/video --seconds 60 current.csv
+```
+
+It works with the Android app IP Webcam, or without `--source` with the laptop's camera. It is made for a supply with two
+rows of four red digits, volts above amps. Give the set voltage with `--expect` if it isn't 8 V.
+
 ## Friction settings
 
 | Setting | Meaning | Left | Right |

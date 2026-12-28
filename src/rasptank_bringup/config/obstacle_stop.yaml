@@ -1,0 +1,11 @@
+# Stopping before obstacles: /cmd_vel -> obstacle_stop -> /cmd_vel_checked -> heading_hold
+obstacle_stop:
+  ros__parameters:
+    stop_distance: 0.25   # m left in front of the sensor. The arm reaches about 0.19 m past it
+    deceleration: 0.4     # m/s^2 while rolling to a stop, estimated from the floor drives
+    delay: 0.3            # s from an echo until the tracks react
+    min_speed: 0.2        # m/s, the tracks can't go slower
+    release: 0.05         # m further away before driving on
+    readings: 3           # the nearest of this many counts
+    range_timeout: 0.5    # s without readings before it stops
+    command_timeout: 0.5  # s, as cmd_vel_timeout in controllers.yaml
