@@ -8,10 +8,14 @@ sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
 import face_object as fo  # noqa: E402
 
 
-def test_nearest():
-    assert fo.nearest([(1.0, 0.2), (0.6, -0.3), (0.7, 0)], 1.4) == (0.6, -0.3)
-    assert fo.nearest([(1.5, 0)], 1.4) is None
-    assert fo.nearest([], 1.4) is None
+def test_the_nearest_thing_that_stays():
+    there = [(1.0, 0.2), (0.6, -0.3)]
+    pictures = [there, there, there + [(0.5, 0.1)], there]
+    assert fo.lasting(pictures, 1.4, 4) == (0.6, -0.3)
+    assert fo.lasting(pictures[:3], 1.4, 4) is None  # not enough pictures yet
+    assert fo.lasting([[(0.5, 0.1 * i)] for i in range(5)], 1.4, 4) is None  # noise that jumps about
+    assert fo.lasting([[(1.5, 0)]] * 5, 1.4, 4) is None  # too far
+    assert fo.lasting([], 1.4, 4) is None
 
 
 def test_same_place():

@@ -32,16 +32,19 @@ def wrap(a):
     return math.atan2(math.sin(a), math.cos(a))
 
 
-def nearest(places, within):
-    """The nearest of these (x, y), if it is close enough."""
-    near = [p for p in places if math.hypot(*p) <= within]
-    return min(near, key=lambda p: math.hypot(*p)) if near else None
-
-
 def same_place(place, places, reach=0.12):
     """Of these, the one closest to place, unless it is too far off to be the same thing."""
     best = min(places, key=lambda p: math.dist(p, place), default=None)
     return best if best is not None and math.dist(best, place) <= reach else None
+
+
+def lasting(pictures, within, need, reach=0.05):
+    """The nearest place that has something in at least need of these pictures, as seen in the newest of them. Things
+    that are only there now and then are noise, such as the edge of a shadow."""
+    for place in sorted(pictures[-1] if pictures else [], key=lambda p: math.hypot(*p)):
+        if math.hypot(*place) <= within and sum(same_place(place, old, reach) is not None for old in pictures) >= need:
+            return place
+    return None
 
 
 def turned(place, angle):
@@ -117,15 +120,16 @@ class FaceObject(Node):
             rclpy.spin_once(self, timeout_sec=0.02)
 
     def look(self, expected=None, patience=8.0, reach=0.12):
-        """The nearest object, or the expected one, in a picture taken after now."""
+        """The expected object in a picture taken after now, or the nearest one that is in 4 of 5 pictures."""
         self.wait(1.0)  # results from before the stop are still on their way
         self.seen.clear()
-        until = time.monotonic() + patience
+        until, pictures = time.monotonic() + patience, []
         while time.monotonic() < until:
             rclpy.spin_once(self, timeout_sec=0.05)
             while self.seen:
                 places = self.seen.pop(0)
-                got = same_place(expected, places, reach) if expected else nearest(places, self.within)
+                pictures = pictures[-4:] + [places]
+                got = same_place(expected, places, reach) if expected else lasting(pictures, self.within, 4)
                 if got:
                     return got
         return None

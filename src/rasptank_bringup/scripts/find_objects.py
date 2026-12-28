@@ -78,14 +78,17 @@ def learn_floor(lab, strip, min_share=0.08):
     few = (slice(height // 2, None, 3), slice(None, None, 3))
     terms = tint_terms(height, width)
     some, t_some = lab[few], terms[few]
+    row = np.arange(height // 2, height, 3)[:, None]
     kinds = []
     for i in order:
         light, a, b = centre[i]
         if kinds and is_floor(centre[i].reshape(1, 1, 3), [[v[-strip:].mean() for v in k] for k in kinds])[0, 0]:
             continue
         first = light
-        for reach in (14.0, 9.0, 6.0, 5.0, 5.0, 5.0, 5.0):
-            like = ((abs(some[..., 1] - a) < reach) & (abs(some[..., 2] - b) < min(1.6 * reach, 15))
+        # From the near floor outwards, so that another light farther away doesn't tint it.
+        for reach, top in ((14.0, 0.8), (9.0, 0.7), (6.0, 0.6), (5.0, 0.5), (5.0, 0.5), (5.0, 0.5), (5.0, 0.5)):
+            like = ((row >= top * height) & (abs(some[..., 1] - a) < reach)
+                    & (abs(some[..., 2] - b) < min(1.6 * reach, 15))
                     & (some[..., 0] > 0.75 * light) & (some[..., 0] < 1.35 * light))
             t = t_some[like]
             keep = np.diag([0, 1, 1, 1, 1, 1]).astype(np.float32) * 0.01 * max(len(t), 1)
@@ -113,13 +116,38 @@ def is_floor(lab, kinds, tint=5.0, darkest=0.3, brightest=1.4):
     return out
 
 
+def more_floor(lab, kinds, other, floor_distance, focal, min_width=0.3):
+    """Kinds of floor that only begin farther away: an area at least min_width (m) wide with nearly the colour of the
+    known floor, such as where other light falls on it."""
+    far = np.isfinite(floor_distance)
+    mask = (other & far[:, None]).astype(np.uint8)
+    count, label, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=4)
+    out = []
+    for i in range(1, count):
+        x, y, w, h, area = stats[i]
+        if w * floor_distance[y + h - 1] / focal < min_width or area < 0.25 * w * h:
+            continue
+        here = label == i
+        light, a, b = np.median(lab[here], axis=0)
+        for known in kinds:
+            l0, a0, b0 = (np.median(v[here]) for v in known)
+            if 0.6 < light / l0 < 1.3 and abs(a - a0) < 20 and abs(b - b0) < 9:
+                out.append(tuple(np.full(other.shape, v, np.float32) for v in (light, a, b)))
+                break
+    return out
+
+
 def find_standing(bgr, floor_distance, focal, min_height, strip=40, step=4, shrink=2):
     """Where the floor ends in each column: [(x, y)] in pixels, y is None if nothing stands there. floor_distance
     is the distance of the floor in each row, in m, infinite above the farthest one that counts. Works on a
     smaller picture, which is faster and less noisy."""
     lab = to_lab(cv2.resize(bgr, None, fx=1 / shrink, fy=1 / shrink, interpolation=cv2.INTER_AREA))
     floor_distance, focal = floor_distance[shrink - 1::shrink], focal / shrink
-    other = ~is_floor(lab, learn_floor(lab, strip // shrink))
+    kinds = learn_floor(lab, strip // shrink)
+    other = ~is_floor(lab, kinds)
+    more = more_floor(lab, kinds, other, floor_distance, focal)
+    if more:
+        other &= ~is_floor(lab, more)
     # Specks are noise.
     other = cv2.morphologyEx(other.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
     height, width = other.shape

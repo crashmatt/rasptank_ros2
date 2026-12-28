@@ -72,7 +72,7 @@ def test_unknown_place():
     assert fo.locate(('red', 300, 240, 40, 40), (480, 640, 3), K, D, r, CAMERA, 2.0) is None  # too far away
 
 
-def room(noise):
+def room(noise, far=None):
     """A camera picture of a wooden floor with a rug on the left, a shadow, and two things that stand there."""
     r = looking(0)
     img = np.full((480, 640, 3), (60, 90, 110), np.uint8)  # the wall
@@ -96,6 +96,8 @@ def room(noise):
         paint([(x, y0, 0), (x, y1, 0), (x, y1, h), (x, y0, h)], colour)
     flat(0.2, 3.0, -2, 2, (177, 4, 50))
     flat(0.2, 3.0, 0.12, 2, (42, -3, 7))  # rug
+    if far:
+        flat(0.85, 3.0, -2, 2, far)
     flat(0.60, 0.70, -0.26, -0.18, (87, 6, 33))  # shadow towards the camera
     upright(0.70, -0.25, -0.19, 0.2, (11, 0, 5))  # a black bottle
     upright(0.75, 0.02, 0.10, 0.1, (114, -5, 36))  # a pale green mug
@@ -116,6 +118,13 @@ def test_things_on_the_floor(noise):
     assert np.allclose(mug[:2], (0.75, 0.06), atol=0.025)
     assert np.allclose(bottle[:2], (0.70, -0.22), atol=0.025)
     assert mug_width == pytest.approx(0.08, abs=0.025) and bottle_width == pytest.approx(0.06, abs=0.025)
+
+
+def test_other_light_farther_away():
+    """Where a lamp's light ends, the floor becomes a little darker and redder, as measured in a real picture."""
+    found = standing(*room(3, far=(148, 18, 53)))
+    assert len(found) == 2
+    assert np.allclose(found[0][0][:2], (0.75, 0.06), atol=0.025)
 
 
 def test_empty_floor():
