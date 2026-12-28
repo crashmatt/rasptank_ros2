@@ -47,6 +47,49 @@ picture, and tilted. Hold still each time. The panel beside the board shows what
 Copy the numbers into the file above, but keep its `camera_name`. ROS warns if the name doesn't match the camera.
 For a phone's camera, add `--source http://PHONE:8080/video`.
 
+## Finding objects on the floor
+
+`find_objects.py` finds things that stand on the floor. The lowest point of each one is where it touches the floor,
+and the lens calibration, the tilt and the camera's height turn that point into a position in front of the robot.
+
+| `method` | How it works |
+|---|---|
+| `floor` (default) | Learns the floor's colours from the bottom of each picture, then follows the floor upwards in every column until something else begins. Any colour of object, on several floors at once, such as wood and a rug |
+| `colour` | Looks for red, green and blue |
+| `both` | Both |
+
+The floor search was developed on one real picture, with a pale green mug and a black bottle on a wooden floor with a
+rug. In a first live run on the Pi it found both steadily, 4 to 5 cm too far away, with false finds at the edge of a
+shadow. Since then: the lens height was measured (185 mm), the shadow rule improved, and an object must be there in 3
+of 4 pictures. Live again, it put a third object at 105 cm (measured: 103 cm),
+8 cm wide (9 cm). It also took the rug's edge at 84 cm for an object, because the rug gets twice as bright further
+away. The search now follows gradual changes in brightness: on all six saved pictures it finds just the real objects.
+
+```bash
+ros2 launch rasptank_bringup bringup.launch.py find_objects:=true    # on the robot
+ros2 launch rasptank_sim sim.launch.py objects:=true                 # in simulation, with four boxes to find
+ros2 run rqt_image_view rqt_image_view "/objects/image compressed"   # the picture, with distances drawn in
+```
+
+| Topic | Content |
+|---|---|
+| `/objects` | One marker per object, in `base_footprint`: x ahead, y left, size. `ns` is `object` (floor search) or the colour |
+| `/objects/image/compressed` | The picture with the objects marked: cm ahead, and cm to the left (+) or right (-) |
+
+- **The floor must be flat, and the object's foot visible.** With the camera level, it sees the floor from about
+  50 cm ahead. Tilt it down for closer objects.
+- **Errors grow quickly with distance.** 1° of tilt error is about 2 cm at 0.5 m, 9 cm at 1 m and 37 cm at 2 m.
+  Objects more than 2 m away are left out.
+- **What the floor search can't do:** see something behind another object, or something with the floor's own colour.
+  It doesn't measure the height. Things lower than 4 cm or more than 1.4 m away are left out. The bottom of the picture
+  must show floor: an object there is taken for a kind of floor. Glare and much colder light cause false finds.
+- It takes about 0.1 s per picture on the Pi, and looks at 2 pictures per second. In all, about half of one of the
+  Pi's four cores.
+- Colours and limits are in `src/rasptank_bringup/config/find_objects.yaml`. They depend on the light. Orange and
+  yellow are left out, because a wooden floor looks much the same.
+
+In simulation, `ros2 run rasptank_sim check_objects.py` compares the result with where the boxes really are.
+
 ## Ultrasonic distance sensor
 
 | Setting | Value |

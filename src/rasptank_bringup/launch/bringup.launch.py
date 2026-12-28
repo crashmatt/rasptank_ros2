@@ -114,6 +114,8 @@ def generate_launch_description():
                               default_value=NotSubstitution(
                                   OrSubstitution(use_mock_hardware, use_sim)),
                               description='Start the Pi camera. Default: only on real hardware'),
+        DeclareLaunchArgument('find_objects', default_value='false',
+                              description='Find coloured objects on the floor with the camera'),
         DeclareLaunchArgument('use_ultrasonic',
                               default_value='false' if ultrasonic_service_on() else NotSubstitution(use_sim),
                               description='Start the ultrasonic rangefinder. Default: not in simulation, '
@@ -192,6 +194,13 @@ def generate_launch_description():
                  EnvironmentVariable('HOME'), '/libcamera_rpi/lib:',
                  EnvironmentVariable('LD_LIBRARY_PATH', default_value='')]},
              condition=IfCondition(LaunchConfiguration('use_camera')),
+             output='screen'),
+
+        Node(package='rasptank_bringup', executable='find_objects.py', name='find_objects',
+             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'find_objects.yaml'])],
+             remappings=[('image/compressed', '/camera/image_raw/compressed'),
+                         ('camera_info', '/camera/camera_info')],
+             condition=IfCondition(LaunchConfiguration('find_objects')),
              output='screen'),
 
         *([Node(package='rviz2', executable='rviz2',

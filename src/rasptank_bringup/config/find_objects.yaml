@@ -1,0 +1,16 @@
+# Objects on the floor, see scripts/find_objects.py.
+find_objects:
+  ros__parameters:
+    # floor: whatever stands on the floor, by comparing with the floor in front. colour: the colours below. Or both.
+    method: floor
+    min_height: 0.04    # m, for floor: lower things, such as cables and the edge of a rug, are left out
+    floor_reach: 1.4    # m, for floor: how far to look
+    colours: [red, green, blue]
+    # Lowest and highest hue (0 to 179), least saturation, least brightness (0 to 255).
+    # Orange and yellow are left out: a wooden floor has nearly the same colour.
+    red: [170, 8, 120, 50]
+    green: [40, 85, 80, 40]
+    blue: [95, 130, 110, 40]
+    min_area: 60        # pixels
+    max_distance: 2.0   # m. A tilt error of 1 degree is 2 cm at 0.5 m, 9 cm at 1 m and 37 cm at 2 m
+    rate: 2.0           # pictures per second to look at

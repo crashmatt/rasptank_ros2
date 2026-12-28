@@ -72,6 +72,23 @@
     </sensor>
   </gazebo>
 
+  <!-- Camera with the view angle measured on the robot, without its slight distortion. It only renders
+       while somebody receives its pictures. -->
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="camera">
+      <topic>/sim/camera</topic>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <update_rate>10</update_rate>
+      <camera>
+        <camera_info_topic>/sim/camera_info</camera_info_topic>
+        <horizontal_fov>0.9737</horizontal_fov>  <!-- focal length 604 pixels -->
+        <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+        <clip><near>0.02</near><far>20</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
+      </camera>
+    </sensor>
+  </gazebo>
+
   <!-- Runs the controller manager inside Gazebo. -->
   <gazebo>
     <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">

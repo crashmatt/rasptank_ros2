@@ -227,7 +227,7 @@ def solve(positions, k, d):
 
 
 # How the servo was set for these pictures. Change them together with JOINTS in pose_arm.py.
-RANGE_DEG, OFFSET = 110, -120
+RANGE_DEG, OFFSET = 110, -109
 
 
 def report(m, lens, screen, body):

@@ -1,0 +1,129 @@
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
+import find_objects as fo  # noqa: E402
+
+K = np.array([[604.0, 0, 320], [0, 604, 245], [0, 0, 1]])
+D = np.array([0.115, -0.224, 0.0003, -0.0008, 0])
+CAMERA = np.array([0.02, -0.012, 0.19])
+COLOURS = {'red': [170, 8, 120, 50], 'green': [40, 85, 80, 40], 'blue': [95, 130, 110, 40]}
+
+
+def looking(tilt):
+    """Optical frame to robot, with the lens tilt degrees up."""
+    a = np.radians(tilt)
+    ahead = np.array([np.cos(a), 0, np.sin(a)])
+    right = np.array([0, -1.0, 0])
+    return np.column_stack([right, np.cross(ahead, right), ahead])
+
+
+def pixel(point, r):
+    p = r.T @ (np.array(point) - CAMERA)
+    return cv2.projectPoints(p.reshape(1, 1, 3), np.zeros(3), np.zeros(3), K, D)[0].ravel()
+
+
+@pytest.mark.parametrize('tilt', [0, -15, -30])
+@pytest.mark.parametrize('spot', [(0.6, 0.0), (0.7, 0.12), (1.2, -0.3)])
+def test_floor_point_comes_back(tilt, spot):
+    r = looking(tilt)
+    x, y = pixel((*spot, 0), r)
+    assert np.allclose(fo.on_floor(fo.ray(K, D, x, y), r, CAMERA), (*spot, 0), atol=1e-4)
+
+
+def test_no_floor_above_the_horizon():
+    r = looking(0)
+    assert fo.on_floor(fo.ray(K, D, 320, 100), r, CAMERA) is None
+
+
+def test_colours():
+    img = np.full((480, 640, 3), 128, np.uint8)
+    img[100:140, 50:90] = (20, 20, 220)
+    img[200:230, 300:360] = (20, 180, 20)
+    img[300:350, 500:520] = (200, 60, 10)
+    img[400:403, 10:13] = (20, 20, 220)  # too small
+    got = {b[0]: b[1:] for b in fo.find_blobs(img, COLOURS, 60)}
+    assert set(got) == {'red', 'green', 'blue'}
+    assert np.allclose(got['red'], (50, 100, 40, 40), atol=2)
+
+
+def test_place_and_size():
+    """A flat red sign, 6 cm wide and 8 cm high, seen by a camera that looks down."""
+    r = looking(-10)
+    corners = np.float32([pixel(p, r) for p in
+                          [(0.8, 0.13, 0), (0.8, 0.07, 0), (0.8, 0.07, 0.08), (0.8, 0.13, 0.08)]])
+    img = np.full((480, 640, 3), 128, np.uint8)
+    cv2.fillConvexPoly(img, np.round(corners).astype(np.int32), (20, 20, 220))
+    (blob,) = fo.find_blobs(img, COLOURS, 60)
+    spot, width, height = fo.locate(blob, img.shape, K, D, r, CAMERA, 2.0)
+    assert np.allclose(spot[:2], (0.8, 0.10), atol=0.01)
+    assert width == pytest.approx(0.06, abs=0.006) and height == pytest.approx(0.08, abs=0.006)
+
+
+def test_unknown_place():
+    r = looking(0)
+    assert fo.locate(('red', 300, 440, 40, 40), (480, 640, 3), K, D, r, CAMERA, 2.0) is None  # foot not visible
+    assert fo.locate(('red', 300, 100, 40, 40), (480, 640, 3), K, D, r, CAMERA, 2.0) is None  # in the air
+    assert fo.locate(('red', 300, 240, 40, 40), (480, 640, 3), K, D, r, CAMERA, 2.0) is None  # too far away
+
+
+def room(noise):
+    """A camera picture of a wooden floor with a rug on the left, a shadow, and two things that stand there."""
+    r = looking(0)
+    img = np.full((480, 640, 3), (60, 90, 110), np.uint8)  # the wall
+
+    def bgr(lab):  # colours as measured in a real picture
+        return cv2.cvtColor(np.uint8([[[lab[0], lab[1] + 128, lab[2] + 128]]]), cv2.COLOR_LAB2BGR)[0, 0].tolist()
+
+    def paint(points, lab):
+        cv2.fillConvexPoly(img, np.round(np.float32([pixel(p, r) for p in points])).astype(np.int32), bgr(lab))
+    y, x = np.mgrid[0:480, 0:640].astype(float)
+    rays = cv2.undistortPoints(np.dstack([x, y]).reshape(-1, 1, 2), K, D).reshape(480, 640, 2)
+    rays = np.dstack([rays, np.ones((480, 640))]) @ r.T
+    with np.errstate(divide='ignore', invalid='ignore'):
+        away = np.where(rays[..., 2] < 0, -CAMERA[2] / rays[..., 2], np.inf)
+    ahead, left = CAMERA[0] + away * rays[..., 0], CAMERA[1] + away * rays[..., 1]
+
+    def flat(x0, x1, y0, y1, lab):
+        img[(ahead > x0) & (ahead < x1) & (left > y0) & (left < y1)] = bgr(lab)
+
+    def upright(x, y0, y1, h, colour):
+        paint([(x, y0, 0), (x, y1, 0), (x, y1, h), (x, y0, h)], colour)
+    flat(0.2, 3.0, -2, 2, (177, 4, 50))
+    flat(0.2, 3.0, 0.12, 2, (42, -3, 7))  # rug
+    flat(0.60, 0.70, -0.26, -0.18, (87, 6, 33))  # shadow towards the camera
+    upright(0.70, -0.25, -0.19, 0.2, (11, 0, 5))  # a black bottle
+    upright(0.75, 0.02, 0.10, 0.1, (114, -5, 36))  # a pale green mug
+    img = img + np.random.default_rng(1).normal(0, noise, img.shape)
+    return np.clip(img, 0, 255).astype(np.uint8), r
+
+
+def standing(img, r):
+    return fo.FindObjects.standing(SimpleNamespace(floor_reach=1.4, min_height=0.04), img, K, D, r, CAMERA)
+
+
+@pytest.mark.parametrize('noise', [1, 8])
+def test_things_on_the_floor(noise):
+    """Finds the bottle and the mug, and not the rug's edge or the shadow."""
+    found = standing(*room(noise))
+    assert len(found) == 2
+    (mug, mug_width, _), (bottle, bottle_width, _) = found
+    assert np.allclose(mug[:2], (0.75, 0.06), atol=0.025)
+    assert np.allclose(bottle[:2], (0.70, -0.22), atol=0.025)
+    assert mug_width == pytest.approx(0.08, abs=0.025) and bottle_width == pytest.approx(0.06, abs=0.025)
+
+
+def test_empty_floor():
+    assert standing(np.full((480, 640, 3), (75, 165, 205), np.uint8), looking(0)) == []
+
+
+def test_only_steady_things():
+    here, gone = np.array([0.7, 0.1]), np.array([1.2, -0.4])
+    past = [[here + 0.01], [here - 0.02, gone], []]
+    assert fo.steady([(here, 0.7), (gone, 1.26)], past) == [True, False]
+    assert fo.steady([(here, 0.7)], []) == [False]

@@ -2,6 +2,7 @@
 
     ros2 launch rasptank_sim sim.launch.py              # Gazebo window and RViz
     ros2 launch rasptank_sim sim.launch.py gui:=false   # headless
+    ros2 launch rasptank_sim sim.launch.py objects:=true   # camera, and objects to find
 
 Drive (use_sim_time is needed, or the drive controller misjudges the command's age):
     ros2 run teleop_twist_keyboard teleop_twist_keyboard \
@@ -9,15 +10,33 @@ Drive (use_sim_time is needed, or the drive controller misjudges the command's a
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
+from launch.conditions import IfCondition
 from launch.substitutions import (
     EnvironmentVariable, IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
+# Name: middle x and y, size x, y and z in m, colour. check_objects.py knows where their near sides are.
+OBJECTS = {'red_box': (0.725, 0.10, 0.05, 0.05, 0.05, '0.8 0.05 0.05'),
+           'green_box': (0.93, -0.15, 0.06, 0.06, 0.12, '0.05 0.6 0.1'),
+           'blue_box': (1.34, 0.20, 0.08, 0.08, 0.08, '0.05 0.15 0.8'),
+           'black_box': (0.83, -0.02, 0.06, 0.06, 0.10, '0.03 0.03 0.03')}
+
+
+def coloured_box(name, x, y, sx, sy, sz, colour):
+    shape = f'<geometry><box><size>{sx} {sy} {sz}</size></box></geometry>'
+    sdf = (f'<sdf version="1.9"><model name="{name}"><static>true</static><link name="link">'
+           f'<collision name="c">{shape}</collision><visual name="v">{shape}<material>'
+           f'<ambient>{colour} 1</ambient><diffuse>{colour} 1</diffuse></material></visual></link></model></sdf>')
+    return Node(package='ros_gz_sim', executable='create', name=f'create_{name}',
+                arguments=['-string', sdf, '-name', name, '-x', str(x), '-y', str(y), '-z', str(sz / 2)],
+                condition=IfCondition(LaunchConfiguration('objects')), output='screen')
+
 
 def generate_launch_description():
     gui = LaunchConfiguration('gui')
+    objects = IfCondition(LaunchConfiguration('objects'))
     return LaunchDescription([
         DeclareLaunchArgument('gui', default_value='true',
                               description='Show the Gazebo window and RViz'),
@@ -29,6 +48,8 @@ def generate_launch_description():
                               description='Stop before obstacles seen by the ultrasonic sensor'),
         DeclareLaunchArgument('raw_track_duty', default_value='false',
                               description='true: for calibrate_tracks.py (see bringup)'),
+        DeclareLaunchArgument('objects', default_value='false',
+                              description='Simulate the camera, and find objects with it'),
         DeclareLaunchArgument('world', default_value=PathJoinSubstitution(
             [FindPackageShare('rasptank_sim'), 'worlds', 'arena.sdf'])),
 
@@ -39,7 +60,8 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PathJoinSubstitution([FindPackageShare('ros_gz_sim'), 'launch', 'gz_sim.launch.py']),
             launch_arguments={
-                'gz_args': [IfElseSubstitution(gui, '-r ', '-r -s --headless-rendering '), LaunchConfiguration('world')],
+                'gz_args': [IfElseSubstitution(gui, '-r ', '-r -s --headless-rendering '),
+                            LaunchConfiguration('world')],
                 'on_exit_shutdown': 'true',
             }.items()),
         Node(package='ros_gz_bridge', executable='parameter_bridge',
@@ -61,6 +83,19 @@ def generate_launch_description():
              output='screen'),
 
         Node(package='rasptank_sim', executable='scan_to_range', output='screen'),
+
+        Node(package='ros_gz_bridge', executable='parameter_bridge', name='camera_bridge',
+             arguments=['/sim/camera@sensor_msgs/msg/Image[gz.msgs.Image',
+                        '/sim/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo'],
+             remappings=[('/sim/camera', '/camera/image_raw'), ('/sim/camera_info', '/camera/camera_info')],
+             condition=objects, output='screen'),
+        *[coloured_box(name, *v) for name, v in OBJECTS.items()],
+        Node(package='rasptank_bringup', executable='find_objects.py', name='find_objects',
+             parameters=[PathJoinSubstitution(
+                 [FindPackageShare('rasptank_bringup'), 'config', 'find_objects.yaml']),
+                 {'method': 'both', 'compressed': False, 'use_sim_time': True}],
+             remappings=[('image', '/camera/image_raw'), ('camera_info', '/camera/camera_info')],
+             condition=objects, output='screen'),
 
         # Gazebo provides the controller manager; everything else is the normal bringup.
         IncludeLaunchDescription(

@@ -56,7 +56,8 @@ What has been tested, what is still an estimate, and why things were built this 
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
 4. Checking the obstacle stop on the real floor. It works in simulation.
-5. Optical flow from the camera, to measure real movement.
+5. Trying the floor search of `find_objects` while driving, and on other floors. Standing still on wood and a rug, it works.
+6. Optical flow from the camera, to measure real movement.
 
 ## Battery monitor plan
 

@@ -42,7 +42,7 @@ between 800 and 2200 µs. 126° is the value carried over from `pi_robot`.
 | Wrist | 84% | 106 | 0 |
 | Base rotation | 90% | 113 | -12 µs |
 | Gripper | 100% | 126 | 0 |
-| Camera | 87% | 110 | -120 µs |
+| Camera | 87% | 110 | -109 µs |
 
 - The model agrees with the measured shoulder and wrist angles within about 2°, and the base within about 1°.
 - The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits. The limits are the
@@ -64,6 +64,11 @@ python3 tools/measure_camera_tilt.py --from tilt.json --screen 4 --body 0
 the PC. The second one needs two readings with a level: how far the screen leans back, and how far the robot's nose
 points up. On 2026-12-28 it found 0.87 ± 0.01 of the angle told, 0.2° of play, and 9.4° too high at 0°. Measured again
 with the new settings: 1.01 of the angle told, and level within 1° at 0°.
+
+A ruler standing on the floor 60 cm away then gave a finer value for 0°: its marks at the height of the lens (185 mm)
+must appear at the lens's own level. The camera looked 0.85° too low, so the offset went from -120 to -109 µs. With that,
+a mug and a bottle come out within 1 cm of their measured distances of 61 and 59 cm. With the new offset, an object
+at 103 cm came out at 105 cm.
 
 ## Measuring a joint again
 
