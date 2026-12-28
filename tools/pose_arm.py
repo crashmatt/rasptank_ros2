@@ -3,6 +3,7 @@
 
   python3 tools/pose_arm.py                 all five to 0 deg, one after the other
   python3 tools/pose_arm.py shoulder=20     move one or more joints slowly, the others stay
+  python3 tools/pose_arm.py --only camera=5 the same, but servos that are limp stay limp
   python3 tools/pose_arm.py --dry wrist=10  only show the pulses
 
 Angles and pulses are as in rasptank.ros2_control.xacro. Not while the robot software is running.
@@ -17,7 +18,7 @@ import time
 
 # joint: channel, lowest and highest angle, direction, range in deg from 800 to 2200 us, offset in us.
 # In starting order.
-JOINTS = {'camera': (4, -45, 45, 1, 126, 0), 'gripper': (3, -45, 45, 1, 126, 0),
+JOINTS = {'camera': (4, -30, 48, 1, 110, -120), 'gripper': (3, -45, 45, 1, 126, 0),
           'wrist': (2, -17, 38, -1, 106, 0), 'pan': (0, -55, 55, 1, 113, -12),
           'shoulder': (1, -60, 43, 1, 121, 0)}
 PRESCALE = 121  # 50 Hz
@@ -41,9 +42,9 @@ def low_voltage():
 
 def main():
     args = sys.argv[1:]
-    dry = '--dry' in args
+    dry, only = '--dry' in args, '--only' in args
     goal = {}
-    for a in [a for a in args if a != '--dry']:
+    for a in [a for a in args if a not in ('--dry', '--only')]:
         joint, _, deg = a.partition('=')
         if joint not in JOINTS or not deg:
             sys.exit(f'Use one of: {", ".join(JOINTS)}, for example shoulder=20')
@@ -51,6 +52,8 @@ def main():
         lo, hi = JOINTS[joint][1:3]
         if not lo <= goal[joint] <= hi:
             sys.exit(f'{joint} only goes from {lo} to {hi} deg')
+    if only and not goal:
+        sys.exit('--only needs a joint, for example camera=5')
     if dry:
         for j, d in (goal or dict.fromkeys(JOINTS, 0)).items():
             print(f'{j} {d:g} deg: {ticks(j, d)} steps, back to {degrees(j, ticks(j, d)):.1f} deg')
@@ -84,10 +87,10 @@ def main():
     else:
         os.write(bus, bytes([0x00, 0x20]))
 
-    # A limp servo jumps, so all of them start at 0 deg, one by one.
+    # A limp servo jumps, so they start at 0 deg, one by one.
     now = {j: current(j) for j in JOINTS}
     for j in JOINTS:
-        if now[j] is None:
+        if now[j] is None and (j in goal or not only):
             put(j, 0)
             now[j] = 0.0
             time.sleep(0.7)
@@ -106,7 +109,8 @@ def main():
         if part == 1:
             break
         time.sleep(0.02)
-    print('holding ' + ', '.join(f'{j} {current(j):.1f}' for j in JOINTS) + ' deg')
+    held = {j: current(j) for j in JOINTS}
+    print('holding ' + ', '.join(f'{j} limp' if d is None else f'{j} {d:.1f}' for j, d in held.items()))
 
 
 if __name__ == '__main__':

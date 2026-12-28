@@ -128,7 +128,7 @@ Choose `/controller_manager` and a controller, press the round power button, the
 | | `shoulder_lift_joint` | -60° to 43° | Up |
 | | `wrist_flex_joint` | -17° to 38° | Up |
 | `gripper_controller` | `gripper_joint` | -45° to 45° | Open |
-| `camera_tilt_controller` | `camera_tilt_joint` | -45° to 45° | Up |
+| `camera_tilt_controller` | `camera_tilt_joint` | -30° to 48° | Up, 0 is level |
 
 The sliders are in radians: 0.1 is about 6°, and 0 is the middle position. There, the shoulder leans
 forwards 50° up and the gripper points 44° down. **With the shoulder low, the gripper can hit the front of

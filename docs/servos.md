@@ -12,10 +12,10 @@ Channels, directions, limits and calibration of the five servos, and how they st
 | `shoulder_lift_joint` | 1 | -60° to 43° | Up | Upper arm 50° up, leaning forwards | 1 |
 | `wrist_flex_joint` | 2 | -17° to 38° | Up | Bent 94° from the upper arm, so 44° down | -1 |
 | `gripper_joint` | 3 | -45° to 45° | Open | Pads about 25 mm apart | 1 |
-| `camera_tilt_joint` | 4 | -45° to 45° | Up | Level (assumed) | 1 |
+| `camera_tilt_joint` | 4 | -30° to 48° | Up | Level with the body | 1 |
 
-The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27.
-The camera's tilt has not been measured.
+The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27,
+and the camera's tilt on 2026-12-28.
 
 Two settings affect direction, so take care which one you change:
 
@@ -42,12 +42,28 @@ between 800 and 2200 µs. 126° is the value carried over from `pi_robot`.
 | Wrist | 84% | 106 | 0 |
 | Base rotation | 90% | 113 | -12 µs |
 | Gripper | 100% | 126 | 0 |
-| Camera | Not measured | 126 | 0 |
+| Camera | 87% | 110 | -120 µs |
 
 - The model agrees with the measured shoulder and wrist angles within about 2°, and the base within about 1°.
 - The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits. The limits are the
   range that was used before, converted to real angles.
 - One step of the driver chip is about 4.9 µs, or 0.4°. That is the finest movement possible.
+
+## Measuring the camera's tilt again
+
+The camera measures itself, by looking at a board on the PC's screen. It needs the lens calibration, see
+[Camera](sensors-camera.md). On the robot, run only `tools/camera_only.sh`. On the PC:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 tools/measure_camera_tilt.py --tank ADDRESS --out tilt.json
+python3 tools/measure_camera_tilt.py --from tilt.json --screen 4 --body 0
+```
+
+**The first command moves the camera's servo**, and the arm stays as it is. A guide beside the board says where to put
+the PC. The second one needs two readings with a level: how far the screen leans back, and how far the robot's nose
+points up. On 2026-12-28 it found 0.87 ± 0.01 of the angle told, 0.2° of play, and 9.4° too high at 0°. Measured again
+with the new settings: 1.01 of the angle told, and level within 1° at 0°.
 
 ## Measuring a joint again
 

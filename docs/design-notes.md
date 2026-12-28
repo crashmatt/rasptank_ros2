@@ -9,7 +9,7 @@ What has been tested, what is still an estimate, and why things were built this 
 | Pi, ROS, Wi-Fi | ✅ | |
 | Servos and their directions | ✅ | One joint at a time, light load |
 | IMU, mounting and offsets | ✅ | Offsets are a first estimate |
-| Camera | ✅ | Lens calibrated at 640 x 480. Tilt angle not measured |
+| Camera | ✅ | Lens and tilt angle calibrated |
 | Ultrasonic sensor | ✅ | Checked by eye at 30 cm and 3 m |
 | Display | ✅ | |
 | RGB LEDs | Partly | Colours and order checked. Status colours only checked in a log |
@@ -22,7 +22,6 @@ What has been tested, what is still an estimate, and why things were built this 
 
 | Value | Now | How |
 |---|---|---|
-| Camera tilt | As told | Compare pictures at known angles |
 | Turning slip (`wheel_separation_multiplier`) | 3.3, a guess | Compare a commanded with a measured turn |
 | Distance sensor to the front of the tracks | Level with it, by eye | Ruler. Needed for stopping at obstacles |
 
@@ -57,7 +56,7 @@ What has been tested, what is still an estimate, and why things were built this 
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
 4. Checking the obstacle stop on the real floor. It works in simulation.
-5. Camera tilt angle, then optical flow to measure real movement.
+5. Optical flow from the camera, to measure real movement.
 
 ## Battery monitor plan
 

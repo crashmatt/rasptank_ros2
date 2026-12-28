@@ -30,6 +30,16 @@ def draw_board(square):
     return BOARD.draw((SQUARES[0] * square, SQUARES[1] * square), marginSize=0, borderBits=1)
 
 
+def draw_page(w, h, panel, white):
+    """The board on a page that fills the screen, with room for a panel on the right."""
+    square = int(min((w - panel) / (SQUARES[0] + 1), h / (SQUARES[1] + 0.8)))
+    page = np.full((h, w), white, np.uint8)
+    board = (draw_board(square) // 255 * white).astype(np.uint8)
+    y, x = (h - board.shape[0]) // 2, (w - panel - board.shape[1]) // 2
+    page[y:y + board.shape[0], x:x + board.shape[1]] = board
+    return page, square
+
+
 def detect(gray):
     """The board's corners in a picture: (ids, Nx2 pixels), or None."""
     p = cv2.aruco.DetectorParameters_create()
@@ -305,11 +315,7 @@ def show_and_collect(a):
     root.attributes('-fullscreen', True)
     w, h = root.winfo_screenwidth(), root.winfo_screenheight()
     panel = w // 10
-    square = int(min((w - panel) / (SQUARES[0] + 1), h / (SQUARES[1] + 0.8)))
-    page = np.full((h, w), a.white, np.uint8)
-    board = (draw_board(square) // 255 * a.white).astype(np.uint8)
-    y, x = (h - board.shape[0]) // 2, (w - panel - board.shape[1]) // 2
-    page[y:y + board.shape[0], x:x + board.shape[1]] = board
+    page, _ = draw_page(w, h, panel, a.white)
     canvas = tkinter.Canvas(root, width=w, height=h, highlightthickness=0, cursor='none')
     canvas.pack()
     picture = ImageTk.PhotoImage(Image.fromarray(page))

@@ -62,15 +62,15 @@
 <tr>
 <td><code>camera_tilt_joint</code></td>
 <td>4</td>
-<td>-45° to 45°</td>
+<td>-30° to 48°</td>
 <td>Up</td>
-<td>Level (assumed)</td>
+<td>Level with the body</td>
 <td>1</td>
 </tr>
 </tbody>
 </table></div>
-<p>The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27.
-The camera's tilt has not been measured.</p>
+<p>The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27,
+and the camera's tilt on 2026-12-28.</p>
 <p>Two settings affect direction, so take care which one you change:</p>
 <ul>
 <li><strong><code>direction</code> in <code>rasptank.ros2_control.xacro</code></strong> changes which way the servo turns.</li>
@@ -120,9 +120,9 @@ between 800 and 2200 µs. 126° is the value carried over from <code>pi_robot</c
 </tr>
 <tr>
 <td>Camera</td>
-<td>Not measured</td>
-<td>126</td>
-<td>0</td>
+<td>87%</td>
+<td>110</td>
+<td>-120 µs</td>
 </tr>
 </tbody>
 </table></div>
@@ -132,6 +132,17 @@ between 800 and 2200 µs. 126° is the value carried over from <code>pi_robot</c
   range that was used before, converted to real angles.</li>
 <li>One step of the driver chip is about 4.9 µs, or 0.4°. That is the finest movement possible.</li>
 </ul>
+<h2 id="measuring-the-cameras-tilt-again">Measuring the camera's tilt again</h2>
+<p>The camera measures itself, by looking at a board on the PC's screen. It needs the lens calibration, see
+<a href="sensors-camera.html">Camera</a>. On the robot, run only <code>tools/camera_only.sh</code>. On the PC:</p>
+<pre><code class="language-bash">source /opt/ros/jazzy/setup.bash
+python3 tools/measure_camera_tilt.py --tank ADDRESS --out tilt.json
+python3 tools/measure_camera_tilt.py --from tilt.json --screen 4 --body 0
+</code></pre>
+<p><strong>The first command moves the camera's servo</strong>, and the arm stays as it is. A guide beside the board says where to put
+the PC. The second one needs two readings with a level: how far the screen leans back, and how far the robot's nose
+points up. On 2026-12-28 it found 0.87 ± 0.01 of the angle told, 0.2° of play, and 9.4° too high at 0°. Measured again
+with the new settings: 1.01 of the angle told, and level within 1° at 0°.</p>
 <h2 id="measuring-a-joint-again">Measuring a joint again</h2>
 <p>With the robot software stopped, on the robot:</p>
 <pre><code class="language-bash">python3 tools/pose_arm.py                # all five to 0°, one after the other
