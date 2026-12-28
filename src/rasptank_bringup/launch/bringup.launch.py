@@ -1,13 +1,14 @@
 """Start the RaspTank Pro: model, ros2_control hardware and all controllers.
 
 On the PC, no hardware:   ros2 launch rasptank_bringup bringup.launch.py use_mock_hardware:=true
-On the Pi:                ros2 launch rasptank_bringup bringup.launch.py rviz:=false
+On the Pi:                ros2 launch rasptank_bringup bringup.launch.py
 
 Drive:  ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p stamped:=true
 Arm:    ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 """
 import subprocess
 
+from ament_index_python.packages import PackageNotFoundError, get_package_prefix
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, RegisterEventHandler
 from launch.conditions import IfCondition, UnlessCondition
@@ -35,6 +36,15 @@ def ultrasonic_service_on():
     except (OSError, subprocess.TimeoutExpired):
         return False
     return state in ('active', 'activating')
+
+
+def rviz_installed():
+    """Not on the Pi. Trying to start it there stops the launch halfway and leaves programs running."""
+    try:
+        get_package_prefix('rviz2')
+    except PackageNotFoundError:
+        return False
+    return True
 
 
 def generate_launch_description():
@@ -108,7 +118,8 @@ def generate_launch_description():
                               default_value='false' if ultrasonic_service_on() else NotSubstitution(use_sim),
                               description='Start the ultrasonic rangefinder. Default: not in simulation, '
                                           'or when its service already runs'),
-        DeclareLaunchArgument('rviz', default_value='true', description='Start RViz'),
+        DeclareLaunchArgument('rviz', default_value='true',
+                              description='Start RViz, if it is installed'),
 
         SetParameter('use_sim_time', use_sim),
 
@@ -183,7 +194,7 @@ def generate_launch_description():
              condition=IfCondition(LaunchConfiguration('use_camera')),
              output='screen'),
 
-        Node(package='rviz2', executable='rviz2',
-             arguments=['-d', PathJoinSubstitution([description_pkg, 'rviz', 'drive.rviz'])],
-             condition=IfCondition(LaunchConfiguration('rviz'))),
+        *([Node(package='rviz2', executable='rviz2',
+                arguments=['-d', PathJoinSubstitution([description_pkg, 'rviz', 'drive.rviz'])],
+                condition=IfCondition(LaunchConfiguration('rviz')))] if rviz_installed() else []),
     ])
