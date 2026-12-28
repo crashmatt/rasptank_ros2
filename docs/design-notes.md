@@ -55,7 +55,7 @@ What has been tested, what is still an estimate, and why things were built this 
 1. Track test: which motor is on which side, and which way it turns. Then friction calibration.
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
-4. Trying `face_object.py`, `approach_object.py` and `pick_up.py` on the robot: only tested in the simulation so far. First measure on the floor how long the pushes are (`push_travel` in `obstacle_stop.yaml`) and how far they turn the robot (`push_rate` in `approach_object.py`).
+4. Trying `face_object.py`, `approach_object.py` and `pick_up.py` on the robot: only tested in the simulation so far. The pushes were measured on a wooden floor on 2026-12-28: 2 to 4 cm each instead of 7, and they need four times stronger steering than in the simulation. `approach_object.py` learns both as it goes.
 5. Trying the floor search of `find_objects` while driving, and on other floors. Standing still on wood and a rug, it works.
 6. Optical flow from the camera, to measure real movement.
 

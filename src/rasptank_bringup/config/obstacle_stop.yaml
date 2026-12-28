@@ -11,7 +11,7 @@ obstacle_stop:
     # Only while a program such as approach_object.py asks to come closer:
     min_approach: 0.05    # m, never closer than this
     push_time: 0.15       # s, the longest push
-    push_travel: 0.45     # m moved for each second of a push, rolling out included. From the simulation: MEASURE
+    push_travel: 0.45     # m moved for each second of a push in the simulation. On a wooden floor at most 0.3
     push_rest: 0.8        # s of standing still before each push
     range_timeout: 0.5    # s without readings before it stops
     command_timeout: 0.5  # s, as cmd_vel_timeout in controllers.yaml

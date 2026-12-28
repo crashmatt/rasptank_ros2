@@ -26,8 +26,21 @@ from face_object import FaceObject, pan_to, turned, wrap
 FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
 LENS_X, LENS_Z = 0.072, 0.185
 LAST_LOOK = 0.145, 0.22  # m in front. Any closer, the object's foot is below the picture
-PUSH_TIME, PUSH_TRAVEL = 0.15, 0.45  # s, m/s. The same as in obstacle_stop.yaml
-PUSH_TURN = 0.45  # s. A push turns by about this much times the commanded rate
+PUSH_TIME = 0.15  # s, the longest. The same as in obstacle_stop.yaml
+# What a push does: at first as in the simulation, then learned from each push. The real robot on a wooden floor
+# moved 0.2 m/s times its length instead of 0.45, and turned 0.1 s times the commanded rate instead of 0.45.
+PUSH_TRAVEL, PUSH_TURN = 0.45, 0.45
+
+
+def learned(old, new, low, high):
+    """Halfway to what the last push showed, within limits."""
+    return min(max((old + new) / 2, low), high)
+
+
+def push_rate(aim, twist, turn):
+    """rad/s for a push that turns by aim (radians), but at most about 3.4 degrees: stronger ones can jump much further.
+    twist is what a push turns by itself, turn how much it turns for each rad/s."""
+    return max(min(max(min(aim, 0.06), -0.06) - twist, 0.06), -0.06) / turn
 
 
 def in_beam(place, width=0.02, half_angle=6.0):
@@ -54,11 +67,11 @@ class ApproachObject(FaceObject):
         self.tolerance = math.radians(param('rough_tolerance', 14.0))  # it steers while driving
         self.drive_speed = param('drive_speed', 0.25)  # m/s
         self.agree = param('agree', 0.08)              # m between what the camera and the ultrasonic sensor say
-        self.pushes = param('pushes', 15)
+        self.pushes = param('pushes', 40)
         self.x, self.ranges = None, []
         self.width = None  # m, from the last look
         self.twist = 0.0  # radians that a push turns it by itself
-        self.push_rate = param('push_rate', 0.13)  # rad/s. Above 0.17 a push jumps by 10 to 20 degrees
+        self.push_travel, self.push_turn = PUSH_TRAVEL, PUSH_TURN
         self.create_subscription(Range, '/ultrasonic/range', self.on_range, qos_profile_sensor_data)
         self.ask = self.create_publisher(Float32, '/drive/approach', 1)
         self.tilt = self.create_publisher(JointTrajectory, '/camera_tilt_controller/joint_trajectory', 1)
@@ -126,7 +139,7 @@ class ApproachObject(FaceObject):
         """One push, at most this long, turning a little towards aim (radians to the left) and against the twist
         that the last pushes had by themselves. Returns how far it turned the robot."""
         begin, yaw = time.monotonic(), self.odom
-        rate = max(min((aim - self.twist) / PUSH_TURN, self.push_rate), -self.push_rate)
+        rate = push_rate(aim, self.twist, self.push_turn)
         try:
             while time.monotonic() < begin + seconds:
                 self.ask.publish(Float32(data=float(self.distance)))
@@ -136,7 +149,9 @@ class ApproachObject(FaceObject):
             self.halt()
         self.wait(1.0)
         angle = wrap(self.odom - yaw)
-        self.twist = (self.twist + angle - rate * PUSH_TURN) / 2
+        if abs(rate) >= 0.1:
+            self.push_turn = learned(self.push_turn, (angle - self.twist) / rate, 0.1, 0.6)
+        self.twist = learned(self.twist, angle - rate * self.push_turn, -0.06, 0.06)
         self.get_logger().debug(f'push {seconds:.2f} s at {rate:+.2f} rad/s turned it {math.degrees(angle):+.1f}')
         return angle
 
@@ -172,22 +187,27 @@ class ApproachObject(FaceObject):
         if seen is None and (not confirmed or in_beam(place)):
             log.error("the ultrasonic sensor doesn't see it: not going closer")
             return None
-        blind = False
+        blind, moved = False, []
         for _ in range(self.pushes):
             ahead = place[0] - FRONT
             if ahead <= self.distance + 0.015:
                 break
-            seconds = max(min(PUSH_TIME, (ahead - self.distance) / PUSH_TRAVEL), 0.06)  # shorter ones don't move it
+            seconds = max(min(PUSH_TIME, (ahead - self.distance) / self.push_travel), 0.06)
             angle = self.push(seconds, math.atan2(place[1], place[0]))
-            place = turned((place[0] - PUSH_TRAVEL * seconds, place[1]), angle)  # about
+            place = turned((place[0] - self.push_travel * seconds, place[1]), angle)  # about
             seen = self.range_now()
-            if seen is not None and abs(seen + FRONT - place[0]) < 0.06:
+            if seen is not None and place[0] - 0.06 < seen + FRONT and seen < ahead + 0.02:
                 place = (seen + FRONT, place[1])
+                self.push_travel = learned(self.push_travel, (ahead - seen) / seconds, 0.1, 0.6)
             elif seen is not None and seen + FRONT < place[0]:
                 log.error('something else is in the way')
                 return None
             else:
                 seen = None
+            moved.append(ahead - (place[0] - FRONT))
+            if len(moved) >= 8 and sum(moved[-8:]) < 0.01:
+                log.error("the pushes don't move it")
+                return None
             ahead, again = place[0] - FRONT, None
             if LAST_LOOK[0] < ahead < LAST_LOOK[1] or (seen is None and ahead > LAST_LOOK[0]):
                 again = self.look_at(place, patience=3.0)  # aim again, as the pushes also twist the robot

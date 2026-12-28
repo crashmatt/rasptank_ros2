@@ -22,3 +22,14 @@ def test_stages_stop_short_even_with_fast_tracks():
 def test_a_narrow_thing_slips_out_of_the_ultrasonic_beam():
     assert ao.in_beam((0.089 + 0.3, 0.03))
     assert not ao.in_beam((0.089 + 0.1, 0.03))
+
+
+def test_pushes_learn_what_they_do():
+    """With what the real robot does, the steering gets stronger until it turns as it should."""
+    turn = ao.PUSH_TURN
+    for _ in range(6):
+        rate = ao.push_rate(0.05, 0.0, turn)
+        turn = ao.learned(turn, 0.1 * rate / rate, 0.1, 0.6)
+    assert 0.1 * ao.push_rate(0.05, 0.0, turn) == pytest.approx(0.05, rel=0.15)
+    assert abs(ao.push_rate(1.0, -0.06, 0.45)) < 0.14  # never strong at first: it could jump
+    assert ao.push_rate(0.02, 0.02, 0.45) == 0  # it turns there by itself
