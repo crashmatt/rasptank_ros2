@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Drive up to the nearest object that find_objects.py sees, ready to pick it up. THIS DRIVES THE TRACKS AND THE ARM.
+
+    ros2 run rasptank_bringup approach_object.py                              # the nearest object
+    ros2 run rasptank_bringup approach_object.py --ros-args -p what:=green
+
+It raises the arm, roughly faces the object, and drives towards it in stages. It steers as it goes and looks again after
+each stage, until the obstacle stop holds it. From there it goes on in short pushes by the ultrasonic sensor, which
+obstacle_stop only allows while this program asks for them. It gives up if the sensor sees something other than the
+object, or doesn't see it, such as things lower than about 5 cm. Ctrl+C stops it.
+"""
+import math
+import sys
+import time
+
+import rclpy
+from rclpy.duration import Duration
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Range
+from std_msgs.msg import Float32
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+
+from face_object import FaceObject, pan_to, turned, wrap
+
+FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
+LENS_X, LENS_Z = 0.072, 0.185
+
+
+def tilt_for(place):
+    """Camera angle that shows the object's foot a little below the middle. 0 is level, down is negative."""
+    down = math.degrees(math.atan2(LENS_Z, max(math.hypot(*place) - LENS_X, 0.01)))
+    return math.radians(min(max(12 - down, -28), 0))
+
+
+def stage(ahead, last=0.33, faster=1.4):
+    """How far to drive before looking again: never past `last` from the front, even if the tracks run fast."""
+    return max(min(0.6 * ahead, ahead - last), 0.0) / faster
+
+
+class ApproachObject(FaceObject):
+    def __init__(self):
+        super().__init__('approach_object', approach=True)
+        def param(name, value): return self.declare_parameter(name, value).value
+        self.distance = param('distance', 0.09)        # m from the sensor to the object at the end
+        self.tolerance = math.radians(param('rough_tolerance', 14.0))  # it steers while driving
+        self.drive_speed = param('drive_speed', 0.25)  # m/s
+        self.agree = param('agree', 0.08)              # m between what the camera and the ultrasonic sensor say
+        self.pushes = param('pushes', 15)
+        self.x, self.ranges = None, []
+        self.create_subscription(Range, '/ultrasonic/range', self.on_range, qos_profile_sensor_data)
+        self.ask = self.create_publisher(Float32, '/drive/approach', 1)
+        self.tilt = self.create_publisher(JointTrajectory, '/camera_tilt_controller/joint_trajectory', 1)
+
+    def on_range(self, m):
+        self.ranges = self.ranges[-4:] + [m.range]
+
+    def on_odom(self, m):
+        super().on_odom(m)
+        self.x = (m.pose.pose.position.x, m.pose.pose.position.y)
+
+    def send_forward(self, speed, rate=0.0):
+        m = self.message()
+        m.twist.linear.x, m.twist.angular.z = float(speed), float(rate)
+        self.cmd.publish(m)
+
+    def halt(self):
+        for _ in range(5):
+            self.send(0.0)
+            time.sleep(0.01)
+
+    def range_now(self):
+        """The middle of 5 readings taken from now on, or None."""
+        self.ranges = []
+        until = time.monotonic() + 2
+        while len(self.ranges) < 5 and time.monotonic() < until:
+            rclpy.spin_once(self, timeout_sec=0.05)
+        middle = sorted(self.ranges)[len(self.ranges) // 2] if len(self.ranges) == 5 else None
+        return middle if middle is not None and math.isfinite(middle) else None
+
+    def move(self, publisher, joints, seconds=1.5):
+        point = JointTrajectoryPoint(positions=[float(v) for v in joints.values()],
+                                     time_from_start=Duration(seconds=seconds).to_msg())
+        publisher.publish(JointTrajectory(joint_names=list(joints), points=[point]))
+        self.wait(seconds + 0.3)
+
+    def look_at(self, place):
+        self.move(self.tilt, {'camera_tilt_joint': tilt_for(place)}, 0.6)
+        return self.look(place, reach=0.15)
+
+    def drive(self, metres, place):
+        """Drive towards a place by the odometry, which can be a third short, or until the obstacle stop holds it.
+        Returns where the place should be seen now."""
+        begin, at, yaw = time.monotonic(), self.x, self.odom
+        aim = yaw + math.atan2(place[1], place[0])
+        moved_at, last = begin, at
+        try:
+            while time.monotonic() < begin + 2 + 2 * metres / self.drive_speed:
+                self.send_forward(self.drive_speed, max(min(2.5 * wrap(aim - self.odom), 0.6), -0.6))
+                self.wait(0.04)
+                now = time.monotonic()
+                if now - self.odom_at > 0.5 or math.dist(self.x, at) >= metres:
+                    break
+                if math.dist(self.x, last) > 0.005:
+                    moved_at, last = now, self.x
+                if now - moved_at > 0.7:
+                    break
+        finally:
+            self.halt()
+        self.wait(1.0)
+        gone, angle = 1.2 * math.dist(self.x, at), wrap(self.odom - yaw)
+        return turned((place[0] - gone * math.cos(angle / 2), place[1] - gone * math.sin(angle / 2)), angle)
+
+    def push(self):
+        """One push. obstacle_stop decides how long it is. Returns how far it turned the robot."""
+        begin, yaw = time.monotonic(), self.odom
+        try:
+            while time.monotonic() < begin + 0.35:
+                self.ask.publish(Float32(data=float(self.distance)))
+                self.send_forward(0.2)
+                self.wait(0.02)
+        finally:
+            self.halt()
+        self.wait(1.0)
+        return wrap(self.odom - yaw)
+
+    def run(self):
+        log = self.get_logger()
+        place = self.start()
+        if place is None:
+            return False
+        log.info('raising the arm')
+        self.move(self.arm, {'shoulder_lift_joint': math.radians(40), 'wrist_flex_joint': math.radians(30)}, 2.5)
+        for _ in range(8):
+            place = self.face(place)
+            if place is None:
+                return False
+            ahead, seen = place[0] - FRONT, self.range_now()
+            log.info(f'{ahead * 100:.0f} cm in front by the camera, '
+                     + ('nothing' if seen is None else f'{seen * 100:.0f} cm') + ' by the ultrasonic sensor')
+            if seen is not None and seen < ahead - self.agree - 0.05 * ahead:
+                log.error('something else is in the way')
+                return False
+            if ahead < 0.36:
+                break
+            place = self.look_at(self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place))
+            if place is None:
+                log.error('lost it')
+                return False
+        if seen is None or abs(seen - ahead) > self.agree:
+            log.error("the ultrasonic sensor doesn't see it: not going closer")
+            return False
+        for _ in range(self.pushes):
+            if seen <= self.distance + 0.015:
+                break
+            before = seen
+            angle = self.push()
+            seen = self.range_now()
+            if seen is None or seen > before + 0.03:
+                log.error('the ultrasonic sensor lost it: stopping here')
+                return False
+            log.info(f'{seen * 100:.1f} cm left')
+            place = turned((place[0] - (before - seen), place[1]), angle)
+        else:
+            log.error('not there after the last push')
+            return False
+        log.info(f'there: {seen * 100:.1f} cm in front, {abs(place[1]) * 100:.1f} cm '
+                 + ('left' if place[1] > 0 else 'right'))
+        return self.swing(max(min(pan_to(place), 0.95), -0.95))
+
+
+def main():
+    rclpy.init()
+    node = ApproachObject()
+    try:
+        return 0 if node.run() else 1
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

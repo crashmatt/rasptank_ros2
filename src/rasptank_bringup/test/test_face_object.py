@@ -1,0 +1,42 @@
+import math
+from pathlib import Path
+import sys
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
+import face_object as fo  # noqa: E402
+
+
+def test_nearest():
+    assert fo.nearest([(1.0, 0.2), (0.6, -0.3), (0.7, 0)], 1.4) == (0.6, -0.3)
+    assert fo.nearest([(1.5, 0)], 1.4) is None
+    assert fo.nearest([], 1.4) is None
+
+
+def test_same_place():
+    assert fo.same_place((0.7, 0), [(0.9, 0.3), (0.72, 0.03)]) == (0.72, 0.03)
+    assert fo.same_place((0.7, 0), [(0.9, 0.3)]) is None
+    assert fo.same_place((0.7, 0), []) is None
+
+
+def test_turned():
+    """After turning towards something on the left, it is straight ahead."""
+    x, y = fo.turned((0.6, 0.6), math.pi / 4)
+    assert x == pytest.approx(math.hypot(0.6, 0.6)) and y == pytest.approx(0)
+
+
+def test_pan_points_the_arm():
+    """The arm's line, 6 mm right of the axis, goes through the place."""
+    for place in [(0.6, 0.0), (0.7, 0.4), (0.5, -0.5)]:
+        a = fo.pan_to(place)
+        x, y = place[0] - fo.PAN_X, place[1]
+        assert -x * math.sin(a) + y * math.cos(a) == pytest.approx(fo.ARM_Y)
+        assert x * math.cos(a) + y * math.sin(a) > 0
+    assert fo.pan_to((0.3, 0.6)) > fo.PAN_LIMIT  # out of reach
+
+
+def test_coast_is_learned():
+    assert fo.learned_coast(0.1, 0.3, 1.0) == pytest.approx(0.2)
+    assert fo.learned_coast(0.1, 5, 1.0) == 0.5  # not more than half a second
+    assert fo.learned_coast(0.1, 0.3, 0.05) == 0.1  # it hardly turned: nothing to learn

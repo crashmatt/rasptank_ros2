@@ -8,5 +8,10 @@ obstacle_stop:
     speed_ratio: 1.2      # real / commanded speed, until it is measured from how quickly the distance shrinks
     release: 0.05         # m further away before driving on
     readings: 3           # the nearest of this many counts
+    # Only while a program such as approach_object.py asks to come closer:
+    min_approach: 0.05    # m, never closer than this
+    push_time: 0.15       # s, the longest push
+    push_travel: 0.45     # m moved for each second of a push, rolling out included. From the simulation: MEASURE
+    push_rest: 0.8        # s of standing still before each push
     range_timeout: 0.5    # s without readings before it stops
     command_timeout: 0.5  # s, as cmd_vel_timeout in controllers.yaml

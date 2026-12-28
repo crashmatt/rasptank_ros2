@@ -171,6 +171,22 @@ ultrasonic sensor sees. Reversing and turning are not limited.
   it stopped 26 cm from it (21 cm before the speed was measured). Other speeds and floors have not been tried.
 - It is off with `raw_track_duty:=true`, for the track measurements.
 
+### Facing an object and driving up to it
+
+**Only tested in the simulation so far.** Both need `find_objects:=true`, and both move the robot:
+
+```bash
+ros2 run rasptank_bringup face_object.py        # swings the arm's base towards the nearest object, tracks stay still
+ros2 run rasptank_bringup approach_object.py    # raises the arm and drives up to about 9 cm from it
+```
+
+- The arm's base reaches 55 degrees to each side.
+- Closer than 25 cm, the obstacle stop only allows short pushes with a rest after each, and only while a program keeps
+  sending the distance it wants on `/drive/approach`. Half a second after the last message, 25 cm applies again.
+- `approach_object.py` stops if the ultrasonic sensor doesn't see the object. That includes things lower than about 5 cm.
+- Checks: start the simulation with `objects:=true`, then `ros2 run rasptank_sim check_face.py` or `check_approach.py`
+  (also with `--turned` or `--low`).
+
 ## Heading hold
 
 The commands then go through the `heading_hold` node, which compares the commanded turn rate with the gyro

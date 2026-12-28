@@ -20,6 +20,10 @@ struct ObstacleLimits
   double timeout = 0.5;         // s without readings before forward driving is stopped
   double speed_ratio = 1.2;     // real speed / commanded speed, until it has been measured
   double max_speed_ratio = 1.8;
+  double min_approach = 0.05;   // m, the least distance that approach() can ask for
+  double push_time = 0.15;      // s, the longest push while approaching
+  double push_travel = 0.45;    // m that the robot moves for each second of a push, rolling out included
+  double push_rest = 0.8;       // s without driving forwards before each push, to roll out and measure again
 };
 
 class ObstacleLimiter
@@ -41,6 +45,15 @@ public:
     learn_ratio(t, distance);
   }
 
+  // Allow short pushes up to this distance, closer than stop_distance, for the next half second.
+  void approach(double t, double distance)
+  {
+    if (std::isfinite(distance)) {
+      approach_ = std::max(distance, limits_.min_approach);
+      approach_until_ = t + 0.5;
+    }
+  }
+
   bool fresh(double t) const
   {
     return !readings_.empty() && t - readings_.back().t <= limits_.timeout;
@@ -56,7 +69,11 @@ public:
   // Returns the forward speed to use. Reversing is never limited: the sensor only looks ahead.
   double limit(double t, double speed)
   {
-    const double out = limited(t, speed);
+    double out = limited(t, speed);
+    if (blocked_ && speed > 0.0 && out == 0.0 && fresh(t)) {
+      out = push(t, speed);
+    }
+    if (out > 0.0) {last_forward_ = t;}
     commands_.push_back({t, out});
     while (commands_.front().t < t - STEADY) {commands_.pop_front();}
     return out;
@@ -70,6 +87,20 @@ private:
   struct Command {double t; double speed;};
   static constexpr double STEADY = 1.0;  // s at one speed before the closing speed is compared with it
   static constexpr std::size_t FIT = 6;  // readings
+
+  // Too close to drive on. While approaching: one short push, a rest, the next push.
+  double push(double t, double speed)
+  {
+    const double room = nearest() - approach_;
+    if (t > approach_until_ || room <= 0.0) {
+      return 0.0;
+    }
+    if (t - last_forward_ >= limits_.push_rest) {
+      push_start_ = t;
+      push_end_ = t + std::min(limits_.push_time, room / limits_.push_travel);
+    }
+    return t >= push_start_ && t < push_end_ ? speed : 0.0;
+  }
 
   double limited(double t, double speed)
   {
@@ -137,6 +168,11 @@ private:
   std::deque<Command> commands_;
   double ratio_;
   bool blocked_ = false;
+  double approach_ = 0.0;
+  double approach_until_ = -std::numeric_limits<double>::infinity();
+  double last_forward_ = -std::numeric_limits<double>::infinity();
+  double push_start_ = 0.0;
+  double push_end_ = 0.0;
 };
 
 }  // namespace rasptank_control

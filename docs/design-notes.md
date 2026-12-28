@@ -55,7 +55,7 @@ What has been tested, what is still an estimate, and why things were built this 
 1. Track test: which motor is on which side, and which way it turns. Then friction calibration.
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
-4. Driving closer than the obstacle stop allows, to pick something up: a temporary, shorter stop distance and short pushes.
+4. Trying `face_object.py` and `approach_object.py` on the robot: only tested in the simulation so far. The length of the pushes (`push_travel` in `obstacle_stop.yaml`) has to be measured on the floor. After that, reaching for the object with the arm.
 5. Trying the floor search of `find_objects` while driving, and on other floors. Standing still on wood and a rug, it works.
 6. Optical flow from the camera, to measure real movement.
 

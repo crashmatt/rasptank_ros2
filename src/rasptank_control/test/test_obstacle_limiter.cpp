@@ -112,3 +112,32 @@ TEST(ObstacleLimiter, JumpsAreNotSpeed)
   }
   EXPECT_LE(o.speed_ratio(), 1.2);
 }
+
+// Told to drive for 4 s at an obstacle 0.2 m away. Returns the seconds of driving, and the longest push.
+std::pair<double, double> pushes(double approach, double asked_until, double distance = 0.2)
+{
+  ObstacleLimiter o;
+  double total = 0.0, longest = 0.0, push = 0.0;
+  for (int i = 0; i < 400; ++i) {
+    const double t = i * 0.01;
+    if (i % 10 == 0) {o.reading(t, distance);}
+    if (t < asked_until) {o.approach(t, approach);}
+    push = o.limit(t, 0.2) > 0.0 ? push + 0.01 : 0.0;
+    total += push > 0.0 ? 0.01 : 0.0;
+    longest = std::max(longest, push);
+  }
+  return {total, longest};
+}
+
+TEST(ObstacleLimiter, ApproachingInShortPushes)
+{
+  EXPECT_EQ(pushes(0.1, -1).first, 0.0);      // nobody asked to come closer
+  const auto [total, longest] = pushes(0.1, 9);
+  EXPECT_NEAR(longest, 0.15, 0.015);
+  EXPECT_NEAR(total, 5 * 0.15, 0.05);          // one push each 0.95 s
+  EXPECT_NEAR(pushes(0.176, 9).second, 0.053, 0.015);  // 24 mm left: a shorter push
+  EXPECT_EQ(pushes(0.2, 9).first, 0.0);       // there
+  EXPECT_NEAR(pushes(0.1, 0.1).first, 0.15, 0.015);   // the program died: only the first push
+  EXPECT_EQ(pushes(0.0, 9, 0.05).first, 0.0);  // never closer than min_approach
+  EXPECT_EQ(pushes(0.1, 9, -INF).first, 0.0);  // too close to measure
+}

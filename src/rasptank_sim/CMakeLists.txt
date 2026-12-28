@@ -23,7 +23,9 @@ add_executable(scan_to_range src/scan_to_range_node.cpp)
 ament_target_dependencies(scan_to_range rclcpp sensor_msgs)
 
 install(TARGETS track_motors scan_to_range DESTINATION lib/${PROJECT_NAME})
-install(PROGRAMS test/check_sim.py test/check_obstacle.py test/check_objects.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS test/check_sim.py test/check_obstacle.py test/check_objects.py test/check_face.py
+  test/check_approach.py
+  DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch worlds DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)

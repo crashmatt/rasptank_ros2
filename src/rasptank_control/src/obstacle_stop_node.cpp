@@ -2,6 +2,9 @@
 //
 //   cmd_vel -> this node -> cmd_vel_out
 //
+// A program that picks things up may come closer: while it keeps sending a shorter distance on
+// drive/approach, short pushes are allowed up to there.
+//
 // Only driving forwards is limited; reversing and turning pass through. Without recent readings the
 // robot doesn't drive forwards. Commands keep their time stamp, so the drive controller's timeout
 // still counts from the last command somebody really sent.
@@ -13,6 +16,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/range.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/float32.hpp"
 
 using geometry_msgs::msg::TwistStamped;
 using sensor_msgs::msg::Range;
@@ -35,6 +39,13 @@ public:
       throw std::invalid_argument("deceleration must be above 0");
     }
     l.speed_ratio = declare_parameter("speed_ratio", l.speed_ratio);
+    l.min_approach = declare_parameter("min_approach", l.min_approach);
+    l.push_time = declare_parameter("push_time", l.push_time);
+    l.push_travel = declare_parameter("push_travel", l.push_travel);
+    if (!(l.push_travel > 0.0)) {
+      throw std::invalid_argument("push_travel must be above 0");
+    }
+    l.push_rest = declare_parameter("push_rest", l.push_rest);
     limiter_ = rasptank_control::ObstacleLimiter(l);
     command_timeout_ = declare_parameter("command_timeout", 0.5);
 
@@ -54,6 +65,10 @@ public:
       "range", rclcpp::SensorDataQoS(), [this](const Range & m) {
         limiter_.reading(now().seconds(), m.range);
         send_if_forward();
+      });
+    approach_sub_ = create_subscription<std_msgs::msg::Float32>(
+      "drive/approach", rclcpp::QoS(1), [this](const std_msgs::msg::Float32 & m) {
+        limiter_.approach(now().seconds(), m.data);
       });
     // Also when the readings stop coming
     timer_ = rclcpp::create_timer(
@@ -112,6 +127,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr obstacle_pub_;
   rclcpp::Subscription<TwistStamped>::SharedPtr cmd_sub_;
   rclcpp::Subscription<Range>::SharedPtr range_sub_;
+  rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr approach_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
