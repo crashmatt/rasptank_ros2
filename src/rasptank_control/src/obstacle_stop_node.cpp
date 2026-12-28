@@ -34,6 +34,7 @@ public:
     if (!(l.deceleration > 0.0)) {
       throw std::invalid_argument("deceleration must be above 0");
     }
+    l.speed_ratio = declare_parameter("speed_ratio", l.speed_ratio);
     limiter_ = rasptank_control::ObstacleLimiter(l);
     command_timeout_ = declare_parameter("command_timeout", 0.5);
 
@@ -87,7 +88,8 @@ private:
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 5000, "no distance readings: not driving forwards");
     } else if (stopped && !obstacle_) {
-      RCLCPP_INFO(get_logger(), "obstacle at %.2f m: stopping", limiter_.nearest());
+      RCLCPP_INFO(get_logger(), "obstacle at %.2f m: stopping. Real speed is %.2f times the command",
+        limiter_.nearest(), limiter_.speed_ratio());
     }
     if (stopped != obstacle_) {
       report(stopped);

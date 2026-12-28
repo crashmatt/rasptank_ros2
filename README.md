@@ -166,6 +166,9 @@ ultrasonic sensor sees. Reversing and turning are not limited.
 - Settings: `rasptank_bringup/config/obstacle_stop.yaml`. Turn it off with `obstacle_stop:=false`.
 - It uses the nearest of the last three readings. Without readings for 0.5 s, it doesn't drive forwards.
 - `/drive/obstacle` is true while it holds the robot back.
+- It brakes for the robot's real speed, which it measures from how quickly the distance shrinks. On 2026-12-28, on
+  laminate with a full battery, the robot drove about 1.3 times as fast as told. Told to drive at 0.25 m/s towards a box,
+  it stopped 26 cm from it (21 cm before the speed was measured). Other speeds and floors have not been tried.
 - It is off with `raw_track_duty:=true`, for the track measurements.
 
 ## Heading hold

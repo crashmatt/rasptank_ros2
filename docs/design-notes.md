@@ -55,7 +55,7 @@ What has been tested, what is still an estimate, and why things were built this 
 1. Track test: which motor is on which side, and which way it turns. Then friction calibration.
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
-4. Checking the obstacle stop on the real floor. It works in simulation.
+4. Driving closer than the obstacle stop allows, to pick something up: a temporary, shorter stop distance and short pushes.
 5. Trying the floor search of `find_objects` while driving, and on other floors. Standing still on wood and a rug, it works.
 6. Optical flow from the camera, to measure real movement.
 

@@ -5,6 +5,7 @@ obstacle_stop:
     deceleration: 0.4     # m/s^2 while rolling to a stop, estimated from the floor drives
     delay: 0.3            # s from an echo until the tracks react
     min_speed: 0.2        # m/s, the tracks can't go slower
+    speed_ratio: 1.2      # real / commanded speed, until it is measured from how quickly the distance shrinks
     release: 0.05         # m further away before driving on
     readings: 3           # the nearest of this many counts
     range_timeout: 0.5    # s without readings before it stops
