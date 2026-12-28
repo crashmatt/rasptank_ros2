@@ -264,18 +264,24 @@ ultrasonic sensor sees. Reversing and turning are not limited.</p>
   it stopped 26 cm from it (21 cm before the speed was measured). Other speeds and floors have not been tried.</li>
 <li>It is off with <code>raw_track_duty:=true</code>, for the track measurements.</li>
 </ul>
-<h3 id="facing-an-object-and-driving-up-to-it">Facing an object and driving up to it</h3>
-<p><strong>Only tested in the simulation so far.</strong> Both need <code>find_objects:=true</code>, and both move the robot:</p>
+<h3 id="facing-an-object-driving-up-to-it-and-picking-it-up">Facing an object, driving up to it and picking it up</h3>
+<p><strong>Only tested in the simulation so far.</strong> All three need <code>find_objects:=true</code>, and they move the robot:</p>
 <pre><code class="language-bash">ros2 run rasptank_bringup face_object.py        # swings the arm's base towards the nearest object, tracks stay still
 ros2 run rasptank_bringup approach_object.py    # raises the arm and drives up to about 9 cm from it
+ros2 run rasptank_bringup pick_up.py            # the same, then grips it and lifts it
 </code></pre>
 <ul>
 <li>The arm's base reaches 55 degrees to each side.</li>
 <li>Closer than 25 cm, the obstacle stop only allows short pushes with a rest after each, and only while a program keeps
   sending the distance it wants on <code>/drive/approach</code>. Half a second after the last message, 25 cm applies again.</li>
-<li><code>approach_object.py</code> stops if the ultrasonic sensor doesn't see the object. That includes things lower than about 5 cm.</li>
-<li>Checks: start the simulation with <code>objects:=true</code>, then <code>ros2 run rasptank_sim check_face.py</code> or <code>check_approach.py</code>
-  (also with <code>--turned</code> or <code>--low</code>).</li>
+<li><code>approach_object.py</code> stops if the ultrasonic sensor never sees the object. That includes things lower than about 5 cm.
+  Once the sensor has seen it, a narrow object may slip out of the beam sideways: then the camera takes over.</li>
+<li><code>pick_up.py</code> is for upright things up to 3 cm wide and 8 to 13 cm high. It refuses wider ones. In the simulation it
+  lifted a stick of 22 x 22 x 120 mm.</li>
+<li><strong>Before the first pick-up on the real robot, check the space between the upper arm and the camera.</strong> The arm goes
+  down until it is nearly level, right above the camera, and the simulation doesn't notice if they touch.</li>
+<li>Checks: start the simulation with <code>objects:=true</code>, then <code>ros2 run rasptank_sim check_face.py</code>, <code>check_approach.py</code>
+  (also with <code>--turned</code> or <code>--low</code>) or <code>check_pick_up.py</code> (also with <code>--turned</code> or <code>--wide</code>).</li>
 </ul>
 <h2 id="heading-hold">Heading hold</h2>
 <p>The commands then go through the <code>heading_hold</code> node, which compares the commanded turn rate with the gyro

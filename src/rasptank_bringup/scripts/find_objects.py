@@ -136,7 +136,17 @@ def find_standing(bgr, floor_distance, focal, min_height, strip=40, step=4, shri
     return feet
 
 
-def group_feet(feet, place, jump=0.06, min_width=0.03):
+def without_sides(group, steep=1.5):
+    """Without the ends that go steeply up: close by, the sides of a tall thing lean outwards in the picture."""
+    a, b = 0, len(group) - 1
+    while a < b and abs(group[a + 1][1] - group[a][1]) > steep * (group[a + 1][0] - group[a][0]):
+        a += 1
+    while b > a and abs(group[b][1] - group[b - 1][1]) > steep * (group[b][0] - group[b - 1][0]):
+        b -= 1
+    return group[a:b + 1]
+
+
+def group_feet(feet, place, jump=0.06, min_width=0.018):
     """Neighbouring columns at the same distance make one object: [(floor point, width, feet)]."""
     groups, last = [], None
     for x, y in feet:
@@ -160,6 +170,7 @@ def group_feet(feet, place, jump=0.06, min_width=0.03):
                   and min(abs(n[0][0] - g[-1][0]), abs(g[0][0] - n[-1][0])) <= 12]
         if beside:
             continue
+        g = without_sides(g)
         width = float(np.linalg.norm(g[-1][2] - g[0][2]))
         if len(g) < 3 or width < min_width:
             continue

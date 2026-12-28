@@ -243,18 +243,15 @@
   </joint>
 
   <!-- Gripper: gripper_joint is the right driving link. The other joints follow it, which keeps
-       the fingers pointing forward. In Gazebo they are fixed instead, so there the gripper only looks
-       right at 0. The real one also has about 6 mm of play at the pads. -->
+       the fingers pointing forward. The real one also has about 6 mm of play at the pads. -->
   <xacro:macro name="follower_joint" params="name parent child x y yaw axis_z multiplier">
-    <joint name="${name}" type="${'fixed' if use_sim else 'revolute'}">
+    <joint name="${name}" type="revolute">
       <parent link="${parent}"/>
       <child link="${child}"/>
       <origin xyz="${x} ${y} ${gripper_rise if parent == 'forearm_link' else 0}" rpy="0 0 ${yaw}"/>
-      <xacro:unless value="${use_sim}">
-        <axis xyz="0 0 ${axis_z}"/>
-        <limit lower="${-gripper_limit*d2r}" upper="${gripper_limit*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
-        <mimic joint="gripper_joint" multiplier="${multiplier}"/>
-      </xacro:unless>
+      <axis xyz="0 0 ${axis_z}"/>
+      <limit lower="${-gripper_limit*d2r}" upper="${gripper_limit*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
+      <mimic joint="gripper_joint" multiplier="${multiplier}"/>
     </joint>
   </xacro:macro>
   <!-- side: 1 is left, -1 right -->

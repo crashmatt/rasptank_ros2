@@ -19,6 +19,7 @@ from check_sim import Checker, wrap
 
 def main():
     rclpy.init()
+    extra = [q for a in sys.argv[1:] if ':=' in a for q in ('-p', a)]  # parameters for the program
     n = Checker()
     pan = {}
     n.create_subscription(JointState, '/joint_states', lambda m: pan.update(zip(m.name, m.position)), 10)
@@ -39,7 +40,7 @@ def main():
         n.run(0.5, vx=0.0, wz=-0.6)
         n.run(1.0, vx=0.0)
     out = subprocess.run(['ros2', 'run', 'rasptank_bringup', 'approach_object.py', '--ros-args', '-p',
-                          'use_sim_time:=true', '-p', f'what:={colour}'], capture_output=True, text=True, timeout=75)
+                          'use_sim_time:=true', *extra, '-p', f'what:={colour}'], capture_output=True, text=True, timeout=75)
     print(''.join(f'      {x.split("]: ")[-1]}\n' for x in out.stderr.splitlines()), end='', flush=True)
     n.check('exit code', out.returncode, int(low), 0)
     n.run(0.3)

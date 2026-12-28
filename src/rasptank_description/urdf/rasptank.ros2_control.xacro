@@ -112,6 +112,10 @@
         </hardware>
         <xacro:track_joints/>
         <xacro:servo_joints/>
+        <!-- The rest of the gripper follows gripper_joint, see <mimic> in rasptank.urdf.xacro. -->
+        <joint name="gripper_left_joint"><state_interface name="position"/></joint>
+        <joint name="right_finger_joint"><state_interface name="position"/></joint>
+        <joint name="left_finger_joint"><state_interface name="position"/></joint>
         <xacro:if value="${use_imu}">
           <xacro:imu_sensor/>
         </xacro:if>

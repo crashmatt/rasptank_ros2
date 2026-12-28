@@ -127,3 +127,11 @@ def test_only_steady_things():
     past = [[here + 0.01], [here - 0.02, gone], []]
     assert fo.steady([(here, 0.7), (gone, 1.26)], past) == [True, False]
     assert fo.steady([(here, 0.7)], []) == [False]
+
+
+def test_the_leaning_sides_of_a_tall_thing_are_not_its_width():
+    foot = [(x, 380) for x in range(100, 160, 4)]
+    side = [(160 + 4 * i, 380 - 30 * i) for i in range(1, 7)]
+    assert fo.without_sides([(x, y) for x, y in foot + side]) == foot
+    slanted = [(x, 300 + x // 2) for x in range(0, 200, 4)]  # a wall that goes away from the camera
+    assert fo.without_sides(slanted) == slanted

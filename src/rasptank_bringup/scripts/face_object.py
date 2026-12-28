@@ -77,6 +77,7 @@ class FaceObject(Node):
         self.coast = param('coast', 0.12)              # s that it keeps turning after the stop. Learned from then on
         self.tries = param('tries', 5)
         self.seen, self.odom, self.odom_at = [], None, 0.0
+        self.widths = {}  # m, of the objects in the newest pictures, by place
         self.create_subscription(MarkerArray, '/objects', self.on_objects, 5)
         self.pan = None
         self.create_subscription(JointState, '/joint_states', self.on_joints, 10)
@@ -87,7 +88,9 @@ class FaceObject(Node):
             self.cmd = self.create_publisher(TwistStamped, '/cmd_vel', 1)
 
     def on_objects(self, m):
-        self.seen.append([(o.pose.position.x, o.pose.position.y) for o in m.markers if self.what in ('', o.ns)])
+        mine = {(o.pose.position.x, o.pose.position.y): o.scale.x for o in m.markers if self.what in ('', o.ns)}
+        self.widths = {**dict(list(self.widths.items())[-50:]), **mine}
+        self.seen.append(list(mine))
 
     def on_joints(self, m):
         if PAN in m.name:
