@@ -36,3 +36,17 @@ def test_texts():
     assert sd.health_text(True, 50, True) == '! LOW VOLTAGE'
     assert sd.health_text(False, 80, True) == '! TRACKS STUCK'
     assert sd.health_text(False, 80) == '! HOT 80 C'
+
+
+def test_what_stays_on_the_display():
+    assert sd.last_words('running\n', '') is None
+    assert sd.last_words('', '') is None
+    assert sd.last_words('stopping\n', '12 poweroff.target start waiting')[0] == 'SHUTDOWN'
+    assert sd.last_words('stopping\n', '12 reboot.target start waiting')[0] == 'RESTART'
+
+
+def test_last_words_fit():
+    for jobs in ('', 'reboot.target'):
+        title, lines = sd.last_words('stopping', jobs)
+        for text, size in [(title, 20)] + [(line, 12) for line in lines]:
+            assert sd.ImageFont.load_default(size).getlength(text) <= sd.WIDTH

@@ -175,8 +175,8 @@ blocked or spinning track.
    ```bash
    sudo poweroff
    ```
-4. Wait until the green light on the Pi stops flashing, then disconnect the power. The coloured lights may
-   stay on until then.
+4. The display shows `SHUTDOWN`. That appears at the start of the shutdown, so wait until the green light on the Pi
+   stops flashing, then disconnect the power. The coloured lights may stay on until then.
 
 ## Trying it without the robot
 

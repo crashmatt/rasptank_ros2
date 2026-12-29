@@ -70,7 +70,8 @@ IMU readings. So the program sends only what changed, 16 bytes at a time, with a
 </table></div>
 <p>Its processor priority is normal on purpose. In one test at the lowest priority, an IMU reading stalled for 160 ms.
 The likely cause is that the program was paused while holding the bus, though it didn't happen again in longer tests.</p>
-<p>It switches the display off when it stops, so old information is never left on it.</p>
+<p>It switches the display off when it stops, so old information is never left on it. When the whole robot shuts down, it
+leaves <code>SHUTDOWN</code> on the display instead, which should stay until the power is switched off (not tried on the robot yet).</p>
 <h2 id="rgb-leds">RGB LEDs</h2>
 <div class="table"><table>
 <thead>

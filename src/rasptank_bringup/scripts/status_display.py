@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import socket
+import subprocess
 import time
 
 from PIL import Image, ImageDraw, ImageFont
@@ -141,6 +142,32 @@ def draw(lines, font):
     return image
 
 
+def last_words(state, jobs):
+    """(title, lines) to leave on the display when the program ends, or None to switch it off. state is what
+    systemctl is-system-running says, jobs what systemctl list-jobs says."""
+    if state.strip() != 'stopping':
+        return None  # only this program ends
+    if 'reboot.target' in jobs or 'kexec.target' in jobs:
+        return 'RESTART', ('Please wait',)
+    return 'SHUTDOWN', ('Wait 10 s, hold the', 'arm, then power off')
+
+
+def systemctl(*words):
+    try:
+        return subprocess.run(['systemctl', *words], capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+
+
+def draw_last_words(title, lines):
+    image = Image.new('1', (WIDTH, HEIGHT))
+    canvas = ImageDraw.Draw(image)
+    canvas.text((WIDTH // 2, 4), title, fill=1, font=ImageFont.load_default(20), anchor='mt')
+    for i, line in enumerate(lines):
+        canvas.text((WIDTH // 2, 33 + i * 15), line, fill=1, font=ImageFont.load_default(12), anchor='mt')
+    return image
+
+
 def main():
     rclpy.init()
     node = rclpy.create_node('status_display')
@@ -181,7 +208,11 @@ def main():
     finally:
         if display:
             try:
-                display.off()  # rather than leave old information on it
+                words = last_words(systemctl('is-system-running'), systemctl('list-jobs', '--no-legend'))
+                if words:
+                    display.show(draw_last_words(*words))  # stays until the power is switched off
+                else:
+                    display.off()  # rather than leave old information on it
             except OSError:
                 pass
         node.destroy_node()
