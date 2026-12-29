@@ -30,24 +30,33 @@ def test_out_of_reach():
     assert pu.plan(0.25, 0.02) is None
 
 
-def test_the_plan_goes_straight_at_the_object():
+CASES = [(ahead, low) for low, some in ((False, (0.075, 0.09, 0.105)), (True, (0.04, 0.055, 0.07))) for ahead in some]
+
+
+@pytest.mark.parametrize('ahead,low', CASES)
+def test_the_plan_goes_straight_at_the_object(ahead, low):
     length = pu.tool_length(pu.OPEN)
-    for ahead in (0.075, 0.09, 0.105):
-        near = ahead + pu.FRONT - pu.PAN_X
-        way = pu.plan(near, 0.022)
-        tips = [pu.hand(*pose, length) for pose in way]
-        assert tips[0][0] == pytest.approx(near - 0.02) and tips[-1][0] == pytest.approx(near + 0.019)
-        assert max(z for _, z in tips) - min(z for _, z in tips) < 1e-6
-        assert all(-60 <= s <= 43 and -17 <= w <= 38 for s, w in way)
-        # The palm stays behind the object
-        palm = [pu.hand(*pose, pu.PALM + 0.017) for pose in way]
-        assert all(r < near or z > 0.12 for r, z in palm)
+    near = ahead + pu.FRONT - pu.PAN_X
+    down, way = pu.plan(near, 0.022, low)
+    tips = [pu.hand(*pose, length) for pose in way]
+    assert tips[0][0] == pytest.approx(near - (0.02 if low else 0.025)) and tips[-1][0] == pytest.approx(near + 0.019)
+    assert max(z for _, z in tips) - min(z for _, z in tips) < 1e-6
+    assert tips[0][1] < (0.03 if low else 0.075)
+    assert all(-91 <= s <= 29 and -17 <= w <= 38 for s, w in down + way)
 
 
-def test_coming_down_the_palm_stays_behind_the_object():
-    for ahead in (0.075, 0.105):
-        near = ahead + pu.FRONT - pu.PAN_X
-        end = pu.plan(near, 0.022)[0][0]
+@pytest.mark.parametrize('ahead,low', CASES)
+def test_nothing_touches_the_object_or_the_tracks_on_the_way(ahead, low):
+    near = ahead + pu.FRONT - pu.PAN_X
+    high = 0.06 if low else 0.12
+    down, way = pu.plan(near, 0.022, low)
+    path = [(pu.SHOULDER[1], down[0][1])] + down + way
+    for a, b in zip(path, path[1:]):
         for i in range(21):
-            r, z = pu.hand(40 + (end - 40) * i / 20, pu.WRIST[0], pu.PALM + 0.017)
-            assert r < near or z > 0.16, math.degrees(z)
+            pose = [p + (q - p) * i / 20 for p, q in zip(a, b)]
+            # The back of the gripper, always. The fingers go around it once they move forward.
+            r, z = pu.hand(*pose, pu.PALM + 0.017)
+            assert r <= near + 1e-3 or z > high, (pose, r, z)
+            tip = pu.hand(*pose, pu.tool_length(pu.OPEN))
+            assert b in way or tip[0] < near or tip[1] > high, (pose, tip)
+            assert tip[0] > pu.FRONT - pu.PAN_X + 0.005 and tip[1] > 0.015, (pose, tip)

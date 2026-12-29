@@ -11,7 +11,7 @@ import approach_object as ao  # noqa: E402
 def test_camera_looks_down_as_it_comes_closer():
     assert ao.tilt_for((2.0, 0)) == 0
     assert math.degrees(ao.tilt_for((0.40, 0))) == pytest.approx(-17, abs=2)
-    assert math.degrees(ao.tilt_for((0.10, 0))) == pytest.approx(-30)  # its limit
+    assert math.degrees(ao.tilt_for((0.10, 0))) == pytest.approx(-28)  # its limit
 
 
 def test_stages_stop_short_even_with_fast_tracks():
@@ -22,6 +22,12 @@ def test_stages_stop_short_even_with_fast_tracks():
 def test_a_narrow_thing_slips_out_of_the_ultrasonic_beam():
     assert ao.in_beam((0.089 + 0.3, 0.03))
     assert not ao.in_beam((0.089 + 0.1, 0.03))
+
+
+def test_one_odd_push_counts_for_little():
+    assert ao.usual([0.45, 0.30, 0.31, 0.08, 0.29, 0.32]) == pytest.approx(0.30)
+    assert ao.usual([0.45, 0.25]) == pytest.approx(0.35)
+    assert ao.usual([0.0]) == 0.1
 
 
 def test_pushes_learn_what_they_do():

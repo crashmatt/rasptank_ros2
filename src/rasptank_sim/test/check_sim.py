@@ -99,6 +99,17 @@ class Checker(Node):
               flush=True)
 
 
+def turn_right(n, least=0.2, most=0.4):
+    """Turn to between these angles (radians) to the right. One push can jump by more than that."""
+    for _ in range(10):
+        yaw = n.true_pose()[5]
+        if least < -yaw < most:
+            break
+        n.run(0.25, vx=0.0, wz=-0.6 if -yaw < least else 0.6)
+        n.run(1.0, vx=0.0)
+    print(f'      starts turned by {math.degrees(n.true_pose()[5]):.0f} degrees', flush=True)
+
+
 def main():
     rclpy.init()
     n = Checker()

@@ -14,7 +14,7 @@ import rclpy
 from sensor_msgs.msg import JointState
 
 from check_objects import THERE
-from check_sim import Checker, wrap
+from check_sim import Checker, turn_right, wrap
 
 
 def main():
@@ -37,8 +37,7 @@ def main():
                        capture_output=True, timeout=20)
     n.run(3.0)
     if '--turned' in sys.argv:  # start from another direction: about 20 degrees to the right
-        n.run(0.5, vx=0.0, wz=-0.6)
-        n.run(1.0, vx=0.0)
+        turn_right(n)
     out = subprocess.run(['ros2', 'run', 'rasptank_bringup', 'approach_object.py', '--ros-args', '-p',
                           'use_sim_time:=true', *extra, '-p', f'what:={colour}'], capture_output=True, text=True, timeout=75)
     print(''.join(f'      {x.split("]: ")[-1]}\n' for x in out.stderr.splitlines()), end='', flush=True)

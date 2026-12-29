@@ -184,14 +184,22 @@ ros2 run rasptank_bringup pick_up.py            # the same, then grips it and li
 - The arm's base reaches 55 degrees to each side.
 - Closer than 25 cm, the obstacle stop only allows short pushes with a rest after each, and only while a program keeps
   sending the distance it wants on `/drive/approach`. Half a second after the last message, 25 cm applies again.
-- `approach_object.py` stops if the ultrasonic sensor never sees the object. That includes things lower than about 5 cm.
-  Once the sensor has seen it, a narrow object may slip out of the beam sideways: then the camera takes over.
-- `pick_up.py` is for upright things up to 3 cm wide and 9 to 12 cm high. It refuses wider ones. In the simulation it
-  lifted a stick of 22 x 22 x 120 mm.
-- For a pick-up the upper arm goes down until it is nearly level. The camera then fits between its two side plates, so
-  they don't collide. The model has the arm as one solid bar, which looks as if they did.
+- `approach_object.py` stops if the ultrasonic sensor never sees the object. That includes things lower than about 5 cm,
+  unless you add
+  `--ros-args -p low:=true`.  Once the sensor has seen it, a narrow object may slip out of the beam sideways: then the camera takes over.
+- `pick_up.py` is for things up to 3 cm wide and 4 to 12 cm high. It refuses wider ones. In the simulation it lifted
+  sticks of 22 x 22 mm, 50 and 120 mm high.
+- Things that the ultrasonic sensor looks over are gripped 2 cm above the floor, with the gripper pointing down, 4 to
+  7 cm in front of the tracks. The camera sees the floor only from about 14 cm on. The last pushes go by how much
+  nearer the sensor sees whatever is behind the object, or by reckoning if it sees nothing there.
+  **Afterwards it reverses about 10 cm** to look whether the object is gone, and tries once more if not.
+- Things that the sensor sees are gripped at 5 cm or higher, so that the back of the gripper stays clear of them. If the
+  sensor misses a tall thing, the gripper comes down on top of it.
+- For a pick-up the upper arm goes below level. The camera then fits between its two side plates, so they don't collide.
+  The model has the arm as one solid bar, which looks as if they did.
 - Checks: start the simulation with `objects:=true`, then `ros2 run rasptank_sim check_face.py`, `check_approach.py`
-  (also with `--turned` or `--low`) or `check_pick_up.py` (also with `--turned` or `--wide`).
+  (also with `--turned` or `--low`) or `check_pick_up.py` (also with
+  `--turned`, `--low`, `--moved` or `--wide`).
 
 ## Heading hold
 

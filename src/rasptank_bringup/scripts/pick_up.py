@@ -4,10 +4,13 @@
     ros2 run rasptank_bringup pick_up.py                              # the nearest object
     ros2 run rasptank_bringup pick_up.py --ros-args -p what:=green
 
-For upright things up to 3 cm wide and 9 to 12 cm high: the gripper opens to 39 mm, and the ultrasonic sensor
-looks over anything lower. It drives up like approach_object.py, lowers the open gripper just before the object, moves
-it forward around the object, closes and lifts. The ultrasonic sensor then tells whether the object is gone from the
-floor. Nothing measures the force: it closes 8 mm further than the object's width. Ctrl+C stops it where it is.
+For things up to 3 cm wide and 4 to 12 cm high. It drives up like approach_object.py, with the arm up so that the camera
+sees the floor, and lowers the open gripper just in front of the object. It moves it forward around the object, closes
+and lifts. Low things are gripped 2 cm above the floor, with the gripper pointing down. Things that the ultrasonic
+sensor sees are gripped at 5 cm or higher, so that the back of the gripper stays clear of them.
+Then it checks that the object is gone from the floor: with the ultrasonic sensor, or for a low one with the camera,
+AFTER REVERSING ABOUT 10 CM. If it missed, it tries again. Nothing measures the force: it closes 8 mm further than the
+object's width. Ctrl+C stops it where it is.
 """
 import math
 import sys
@@ -66,21 +69,32 @@ def reach(r, z, length):
     return shoulder, wrist
 
 
-def plan(near, width, heights=(0.065, 0.070, 0.060, 0.075, 0.080), before=0.02, beyond=0.008, steps=6):
-    """[(shoulder, wrist)]: first with the fingertips just before the object, then around it. near is r of its near
-    side. The real fingertips were measured 8 mm higher than calculated. None if it is out of reach."""
+TALL, LOW = (0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0.08), (0.02, 0.025, 0.03, 0.035)  # m, where to grip
+
+
+def plan(near, width, low=False, beyond=0.008, steps=6):
+    """(down, forward), lists of (shoulder, wrist): the fingertips come straight down just before the object, and then
+    move around it. near is r of its near side. None if it is out of reach."""
     length = tool_length(OPEN)
-    first, last = near - before, near + width / 2 + beyond
-    for z in heights:
-        way = [reach(first + (last - first) * i / steps, z, length) for i in range(steps + 1)]
-        if all(way):
-            return way
+    first, last = near - (0.02 if low else 0.025), near + width / 2 + beyond
+    for z in LOW if low else TALL:
+        forward = [reach(first + (last - first) * i / steps, z, length) for i in range(steps + 1)]
+        # The back of the gripper must not touch the top of a tall thing.
+        if all(forward) and not low:
+            backs = [hand(*pose, PALM + 0.017) for pose in forward]
+            if any(r > near and up < 0.12 for r, up in backs):
+                continue
+        above = [reach(first, z + 0.01 * i, length) for i in range(1, 11)]
+        above = above[:above.index(None)] if None in above else above
+        if all(forward) and above:
+            return above[::-1], forward
     return None
 
 
 class PickUp(ApproachObject):
     def __init__(self):
-        super().__init__('pick_up')
+        super().__init__('pick_up', low=True)
+        self.attempts = self.declare_parameter('attempts', 2).value
         self.widest = self.declare_parameter('widest', 0.032).value  # m
         self.gripper = self.create_publisher(JointTrajectory, '/gripper_controller/joint_trajectory', 1)
 
@@ -91,7 +105,20 @@ class PickUp(ApproachObject):
     def grip(self, angle, seconds=1.0):
         self.move(self.gripper, {'gripper_joint': math.radians(angle)}, seconds)
 
+    def carry_up(self):
+        self.arm_to(SHOULDER[1], 30, 2.5)
+
     def run(self):
+        for left in reversed(range(self.attempts)):
+            done = self.attempt()
+            if done is not None:
+                return done
+            self.grip(OPEN)
+            self.get_logger().info('missed it' + (', trying again' if left else ''))
+        return False
+
+    def attempt(self):
+        """True: lifted it. False: it can't. None: it missed."""
         log = self.get_logger()
         place = self.drive_up()
         if place is None:
@@ -103,28 +130,29 @@ class PickUp(ApproachObject):
             log.error(f'{self.width * 1000:.0f} mm wide is too much for the gripper')
             return False
         near = math.hypot(place[0] - PAN_X, place[1])
-        way = plan(near, self.width)
+        way = plan(near, self.width, self.is_low)
         if way is None:
             log.error(f'{(near + PAN_X - FRONT) * 100:.1f} cm in front is out of reach')
             return False
+        down, forward = way
         log.info(f'{self.width * 1000:.0f} mm wide: lowering the gripper')
         self.grip(OPEN)
-        # Folded first, so that the gripper comes down close to the robot.
-        self.arm_to(SHOULDER[1], WRIST[0], 1.5)
-        self.arm_to(way[0][0], WRIST[0], 2.5)
-        self.arm_to(*way[0], 1.0)
-        for pose in way[1:]:
-            self.arm_to(*pose, 0.4)
-        angle = close_for(self.width)
+        # The wrist first: then the fingertips come down on an arc that ends just before the object.
+        self.arm_to(SHOULDER[1], down[0][1], 1.5)
+        self.arm_to(*down[0], 2.5)
+        for pose in down[1:] + forward:
+            self.arm_to(*pose, 0.3)
         log.info('gripping')
-        self.grip(angle, 1.5)
-        self.arm_to(way[-1][0] + 25, way[-1][1], 2.0)
-        self.arm_to(SHOULDER[1], 30, 2.5)
-        left = self.range_now()
-        if left is not None and left < place[0] - FRONT + 0.08:
-            log.error(f'missed it: something is still {left * 100:.0f} cm in front')
-            self.grip(OPEN)
-            return False
+        self.grip(close_for(self.width), 1.5)
+        self.arm_to(forward[-1][0] + 25, forward[-1][1], 2.0)
+        self.carry_up()
+        if self.is_low:
+            there = self.look_at(self.back_off(0.08, place), patience=4.0) is not None
+        else:
+            seen = self.range_now()
+            there = seen is not None and seen < place[0] - FRONT + 0.08
+        if there:
+            return None
         log.info('lifted it')
         return True
 

@@ -8,7 +8,9 @@ It raises the arm, roughly faces the object, and drives towards it in stages. It
 each stage, until the obstacle stop holds it. From there it goes on in short pushes by the ultrasonic sensor, which
 obstacle_stop only allows while this program asks for them. The sensor has to confirm the object once. After that a
 narrow one may slip out of its beam sideways, and the pushes go on by the camera. It gives up if the sensor sees
-something other than the object, or never sees it, such as things lower than about 5 cm. Ctrl+C stops it.
+something other than the object, or never sees it, such as things lower than about 5 cm. With low:=true it goes up to
+those too, by the camera alone, and does the last 10 cm by how much nearer
+whatever is behind the object comes, or by reckoning. Ctrl+C stops it.
 """
 import math
 import sys
@@ -25,7 +27,8 @@ from face_object import FaceObject, pan_to, turned, wrap
 
 FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
 LENS_X, LENS_Z = 0.072, 0.185
-LAST_LOOK = 0.145, 0.22  # m in front. Any closer, the object's foot is below the picture
+LAST_LOOK = 0.15, 0.22  # m in front. Any closer, the object's foot is below the picture
+LOWEST_TILT = -28  # degrees. The camera's end of travel is at -30
 PUSH_TIME = 0.15  # s, the longest. The same as in obstacle_stop.yaml
 # What a push does: at first as in the simulation, then learned from each push. The real robot on a wooden floor
 # moved 0.2 m/s times its length instead of 0.45, and turned 0.1 s times the commanded rate instead of 0.45.
@@ -35,6 +38,13 @@ PUSH_TRAVEL, PUSH_TURN = 0.45, 0.45
 def learned(old, new, low, high):
     """Halfway to what the last push showed, within limits."""
     return min(max((old + new) / 2, low), high)
+
+
+def usual(values, low=0.1, high=0.6):
+    """The middle of the last five, so that a single odd push counts for little."""
+    last = sorted(values[-5:])
+    n = len(last)
+    return min(max((last[(n - 1) // 2] + last[n // 2]) / 2, low), high)
 
 
 def push_rate(aim, twist, turn):
@@ -51,7 +61,7 @@ def in_beam(place, width=0.02, half_angle=6.0):
 def tilt_for(place):
     """Camera angle that shows the object's foot a little below the middle. 0 is level, down is negative."""
     down = math.degrees(math.atan2(LENS_Z, max(math.hypot(*place) - LENS_X, 0.01)))
-    return math.radians(min(max(12 - down, -30), 0))
+    return math.radians(min(max(12 - down, LOWEST_TILT), 0))
 
 
 def stage(ahead, last=0.33, faster=1.4):
@@ -60,10 +70,13 @@ def stage(ahead, last=0.33, faster=1.4):
 
 
 class ApproachObject(FaceObject):
-    def __init__(self, name='approach_object'):
+    def __init__(self, name='approach_object', low=False):
         super().__init__(name, approach=True)
         def param(name, value): return self.declare_parameter(name, value).value
         self.distance = param('distance', 0.09)        # m from the sensor to the object at the end
+        self.low = param('low', low)                   # also things that the ultrasonic sensor looks over
+        self.low_distance = param('low_distance', 0.055)  # m, for those
+        self.is_low = False
         self.tolerance = math.radians(param('rough_tolerance', 14.0))  # it steers while driving
         self.drive_speed = param('drive_speed', 0.25)  # m/s
         self.agree = param('agree', 0.08)              # m between what the camera and the ultrasonic sensor say
@@ -72,6 +85,7 @@ class ApproachObject(FaceObject):
         self.width = None  # m, from the last look
         self.twist = 0.0  # radians that a push turns it by itself
         self.push_travel, self.push_turn = PUSH_TRAVEL, PUSH_TURN
+        self.travels = [PUSH_TRAVEL]
         self.create_subscription(Range, '/ultrasonic/range', self.on_range, qos_profile_sensor_data)
         self.ask = self.create_publisher(Float32, '/drive/approach', 1)
         self.tilt = self.create_publisher(JointTrajectory, '/camera_tilt_controller/joint_trajectory', 1)
@@ -87,6 +101,10 @@ class ApproachObject(FaceObject):
         m = self.message()
         m.twist.linear.x, m.twist.angular.z = float(speed), float(rate)
         self.cmd.publish(m)
+
+    def travelled(self, metres, seconds):
+        self.travels.append(metres / seconds)
+        self.push_travel = usual(self.travels)
 
     def halt(self):
         for _ in range(5):
@@ -142,7 +160,7 @@ class ApproachObject(FaceObject):
         rate = push_rate(aim, self.twist, self.push_turn)
         try:
             while time.monotonic() < begin + seconds:
-                self.ask.publish(Float32(data=float(self.distance)))
+                self.ask.publish(Float32(data=float(self.low_distance if self.is_low else self.distance)))
                 self.send_forward(0.2, rate)
                 self.wait(0.02)
         finally:
@@ -154,6 +172,18 @@ class ApproachObject(FaceObject):
         self.twist = learned(self.twist, angle - rate * self.push_turn, -0.06, 0.06)
         self.get_logger().debug(f'push {seconds:.2f} s at {rate:+.2f} rad/s turned it {math.degrees(angle):+.1f}')
         return angle
+
+    def back_off(self, metres, place):
+        """Reverse by about this much. Returns where the place should be seen now."""
+        begin, at, yaw = time.monotonic(), self.x, self.odom
+        try:
+            while time.monotonic() < begin + 2 and math.dist(self.x, at) < metres:
+                self.send_forward(-0.2, max(min(2.5 * wrap(yaw - self.odom), 0.6), -0.6))
+                self.wait(0.04)
+        finally:
+            self.halt()
+        self.wait(1.0)
+        return turned((place[0] + 1.2 * math.dist(self.x, at), place[1]), wrap(self.odom - yaw))
 
     def drive_up(self):
         """Returns the object's place in front of the robot at the end, or None if it didn't get there."""
@@ -184,21 +214,37 @@ class ApproachObject(FaceObject):
             if place is None:
                 log.error('lost it')
                 return None
-        if seen is None and (not confirmed or in_beam(place)):
+        # The sensor sees a low thing from afar and looks over it from near.
+        self.is_low = self.low and seen is None and (not confirmed or in_beam(place))
+        if seen is None and not self.is_low and (not confirmed or in_beam(place)):
             log.error("the ultrasonic sensor doesn't see it: not going closer")
             return None
+        if self.is_low:
+            log.info('the ultrasonic sensor looks over it: going on by the camera')
+        distance = self.low_distance if self.is_low else self.distance
         blind, moved = False, []
+        behind = seen if seen is not None else self.range_now()  # what the sensor sees over a low thing
         for _ in range(self.pushes):
             ahead = place[0] - FRONT
-            if ahead <= self.distance + 0.015:
+            if ahead <= distance + 0.015:
                 break
-            seconds = max(min(PUSH_TIME, (ahead - self.distance) / self.push_travel), 0.06)
+            # A low thing: one more look from as near as possible, so that little is left to reckoning.
+            goal = LAST_LOOK[0] + 0.01 if self.is_low and ahead > LAST_LOOK[0] + 0.03 else distance
+            seconds = max(min(PUSH_TIME, (ahead - goal) / self.push_travel), 0.06)
+            before_push = place
             angle = self.push(seconds, math.atan2(place[1], place[0]))
             place = turned((place[0] - self.push_travel * seconds, place[1]), angle)  # about
             seen = self.range_now()
+            rolled = behind - seen if self.is_low and None not in (behind, seen) else None
+            if rolled is not None and not (-0.01 < rolled < 0.12 and abs(angle) < 0.15):
+                rolled = None  # it sees something else now
+            behind = seen
+            if rolled is not None:
+                place = turned((before_push[0] - rolled, before_push[1]), angle)
+                self.travelled(max(rolled, 0.0), seconds)
             if seen is not None and place[0] - 0.06 < seen + FRONT and seen < ahead + 0.02:
                 place = (seen + FRONT, place[1])
-                self.push_travel = learned(self.push_travel, (ahead - seen) / seconds, 0.1, 0.6)
+                self.travelled(ahead - seen, seconds)
             elif seen is not None and seen + FRONT < place[0]:
                 log.error('something else is in the way')
                 return None
@@ -208,18 +254,20 @@ class ApproachObject(FaceObject):
             if len(moved) >= 8 and sum(moved[-8:]) < 0.01:
                 log.error("the pushes don't move it")
                 return None
-            ahead, again = place[0] - FRONT, None
+            before, ahead, again = ahead, place[0] - FRONT, None
             if LAST_LOOK[0] < ahead < LAST_LOOK[1] or (seen is None and ahead > LAST_LOOK[0]):
                 again = self.look_at(place, patience=3.0)  # aim again, as the pushes also twist the robot
             if again is not None:
                 self.width = self.widths[again]
+                if seen is None and rolled is None and not blind:
+                    self.travelled(before - again[0] + FRONT, seconds)
                 place = (again[0] if seen is None else place[0], again[1])
-            elif seen is None and (blind or ahead > LAST_LOOK[0]):
+            elif seen is None and (ahead > LAST_LOOK[0] + 0.04 if self.is_low else blind or ahead > LAST_LOOK[0]):
                 log.error('lost it: stopping here')
                 return None
             blind = again is None and seen is None
             log.info(f'{(place[0] - FRONT) * 100:.1f} cm left, {place[1] * 100:+.1f} cm to the left, by '
-                     + ('the ultrasonic sensor' if seen is not None else 'reckoning' if blind else 'the camera'))
+                     + ('the ultrasonic sensor' if seen is not None else ('the distance behind it' if rolled is not None else 'reckoning') if blind else 'the camera'))
         else:
             log.error('not there after the last push')
             return None
