@@ -11,7 +11,7 @@ import approach_object as ao  # noqa: E402
 def test_camera_looks_down_as_it_comes_closer():
     assert ao.tilt_for((2.0, 0)) == 0
     assert math.degrees(ao.tilt_for((0.40, 0))) == pytest.approx(-17, abs=2)
-    assert math.degrees(ao.tilt_for((0.10, 0))) == pytest.approx(-28)  # its limit
+    assert math.degrees(ao.tilt_for((0.10, 0))) == pytest.approx(-26)  # its limit
 
 
 def test_stages_stop_short_even_with_fast_tracks():
@@ -22,6 +22,12 @@ def test_stages_stop_short_even_with_fast_tracks():
 def test_a_narrow_thing_slips_out_of_the_ultrasonic_beam():
     assert ao.in_beam((0.089 + 0.3, 0.03))
     assert not ao.in_beam((0.089 + 0.1, 0.03))
+
+
+def test_a_soft_tall_thing_is_not_taken_for_a_low_one():
+    assert ao.is_it_low(True, None) and ao.is_it_low(True, 0.05)
+    assert not ao.is_it_low(True, 0.09) and not ao.is_it_low(False, 0.05)
+    assert not ao.is_it_low(True, None, soft=True)
 
 
 def test_one_odd_push_counts_for_little():
@@ -39,3 +45,9 @@ def test_pushes_learn_what_they_do():
     assert 0.1 * ao.push_rate(0.05, 0.0, turn) == pytest.approx(0.05, rel=0.15)
     assert abs(ao.push_rate(1.0, -0.06, 0.45)) < 0.14  # never strong at first: it could jump
     assert ao.push_rate(0.02, 0.02, 0.45) == 0  # it turns there by itself
+
+
+def test_lines_up_again_before_the_last_pushes():
+    assert ao.is_askew((ao.FRONT + 0.18, 0.039)) and ao.is_askew((ao.FRONT + 0.17, -0.03))
+    assert not ao.is_askew((ao.FRONT + 0.18, 0.015))
+    assert not ao.is_askew((ao.FRONT + 0.25, 0.06))  # the camera still helps from there

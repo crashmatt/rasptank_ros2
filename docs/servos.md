@@ -12,7 +12,7 @@ Channels, directions, limits and calibration of the five servos, and how they st
 | `shoulder_lift_joint` | 1 | -91° to 29° | Up | Upper arm 50° up, leaning forwards | 1 |
 | `wrist_flex_joint` | 2 | -17° to 38° | Up | Bent 94° from the upper arm, so 44° down | -1 |
 | `gripper_joint` | 3 | -45° to 45° | Open | Pads about 25 mm apart | 1 |
-| `camera_tilt_joint` | 4 | -30° to 48° | Up | Level with the body | 1 |
+| `camera_tilt_joint` | 4 | -27° to 48° | Up | Level with the body | 1 |
 
 The directions were checked on the robot by moving each joint 10° and back. The angles were measured on 2026-12-27,
 and the camera's tilt on 2026-12-28.
@@ -42,7 +42,7 @@ between 800 and 2200 µs. 126° is the value carried over from `pi_robot`.
 | Wrist | 84% | 106 | 0 |
 | Base rotation | 90% | 113 | -12 µs |
 | Gripper | 100% | 126 | 0 |
-| Camera | 87% | 110 | -109 µs |
+| Camera | 96% | 121 | -167 µs |
 
 - The model agrees with the measured shoulder and wrist angles within about 2°, and the base within about 1°.
 - The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits. The limits are the
@@ -69,6 +69,11 @@ A ruler standing on the floor 60 cm away then gave a finer value for 0°: its ma
 must appear at the lens's own level. The camera looked 0.85° too low, so the offset went from -120 to -109 µs. With that,
 a mug and a bottle come out within 1 cm of their measured distances of 61 and 59 cm. With the new offset, an object
 at 103 cm came out at 105 cm.
+
+**On 2026-12-29 the tilt had shifted**, probably because the servo had been pushed against its end of travel: the camera
+looked 5° too high at 0° and 2° too high at -28°. An object 64 cm in front of the tracks, measured with a ruler, gave the
+present values: its foot has to appear at the angle that follows from its distance and the height of the lens. If objects
+seem nearer than they are, check this first.
 
 ## Measuring a joint again
 
@@ -103,7 +108,7 @@ top, so change both.
   takes up the play and gives some grip, but don't leave it pushing for long.
 - **The gripper can hit the floor.** With the shoulder at -77°, the wrist at 38° and the gripper partly open, the
   fingertips were about 4 mm above the floor and 85 mm in front of the tracks.
-- **The camera's end of travel is at about -30°**, which is also its limit. At -35° its servo already pushes against
+- **The camera's end of travel is at about -28°**, just below its limit. Further down its servo pushes against
   it.
 - **The shoulder servo was refitted on 2026-12-29** so that the arm reaches the floor. At its centre (1500 µs) the upper
   arm is 19° above level, which is a shoulder angle of -31°. The offset keeps 0° at 50° above level.

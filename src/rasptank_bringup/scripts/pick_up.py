@@ -146,7 +146,7 @@ class PickUp(ApproachObject):
         self.grip(close_for(self.width), 1.5)
         self.arm_to(forward[-1][0] + 25, forward[-1][1], 2.0)
         self.carry_up()
-        if self.is_low:
+        if self.unseen:
             there = self.look_at(self.back_off(0.08, place), patience=4.0) is not None
         else:
             seen = self.range_now()

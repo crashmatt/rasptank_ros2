@@ -62,7 +62,7 @@
 <tr>
 <td><code>camera_tilt_joint</code></td>
 <td>4</td>
-<td>-30° to 48°</td>
+<td>-27° to 48°</td>
 <td>Up</td>
 <td>Level with the body</td>
 <td>1</td>
@@ -120,9 +120,9 @@ between 800 and 2200 µs. 126° is the value carried over from <code>pi_robot</c
 </tr>
 <tr>
 <td>Camera</td>
-<td>87%</td>
-<td>110</td>
-<td>-109 µs</td>
+<td>96%</td>
+<td>121</td>
+<td>-167 µs</td>
 </tr>
 </tbody>
 </table></div>
@@ -147,6 +147,10 @@ with the new settings: 1.01 of the angle told, and level within 1° at 0°.</p>
 must appear at the lens's own level. The camera looked 0.85° too low, so the offset went from -120 to -109 µs. With that,
 a mug and a bottle come out within 1 cm of their measured distances of 61 and 59 cm. With the new offset, an object
 at 103 cm came out at 105 cm.</p>
+<p><strong>On 2026-12-29 the tilt had shifted</strong>, probably because the servo had been pushed against its end of travel: the camera
+looked 5° too high at 0° and 2° too high at -28°. An object 64 cm in front of the tracks, measured with a ruler, gave the
+present values: its foot has to appear at the angle that follows from its distance and the height of the lens. If objects
+seem nearer than they are, check this first.</p>
 <h2 id="measuring-a-joint-again">Measuring a joint again</h2>
 <p>With the robot software stopped, on the robot:</p>
 <pre><code class="language-bash">python3 tools/pose_arm.py                # all five to 0°, one after the other
@@ -175,7 +179,7 @@ top, so change both.</p>
   takes up the play and gives some grip, but don't leave it pushing for long.</li>
 <li><strong>The gripper can hit the floor.</strong> With the shoulder at -77°, the wrist at 38° and the gripper partly open, the
   fingertips were about 4 mm above the floor and 85 mm in front of the tracks.</li>
-<li><strong>The camera's end of travel is at about -30°</strong>, which is also its limit. At -35° its servo already pushes against
+<li><strong>The camera's end of travel is at about -28°</strong>, just below its limit. Further down its servo pushes against
   it.</li>
 <li><strong>The shoulder servo was refitted on 2026-12-29</strong> so that the arm reaches the floor. At its centre (1500 µs) the upper
   arm is 19° above level, which is a shoulder angle of -31°. The offset keeps 0° at 50° above level.

@@ -128,7 +128,7 @@ Choose `/controller_manager` and a controller, press the round power button, the
 | | `shoulder_lift_joint` | -91° to 29° | Up |
 | | `wrist_flex_joint` | -17° to 38° | Up |
 | `gripper_controller` | `gripper_joint` | -45° to 45° | Open |
-| `camera_tilt_controller` | `camera_tilt_joint` | -30° to 48° | Up, 0 is level |
+| `camera_tilt_controller` | `camera_tilt_joint` | -27° to 48° | Up, 0 is level |
 
 ![Side views of the arm: names of its parts, and the angles measured from level](docs/images/arm-names.svg)
 

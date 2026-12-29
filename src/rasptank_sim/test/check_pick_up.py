@@ -5,7 +5,8 @@ Start `ros2 launch rasptank_sim sim.launch.py gui:=false objects:=true`, then ru
 `ros2 run rasptank_sim check_pick_up.py`. It replaces the boxes by a stick of 22 x 22 x 120 mm and 30 g.
 With --turned the tank starts from another direction.
 With --low the stick is only 50 mm high, so the ultrasonic sensor looks over it.
-With --moved somebody moves the stick 5 cm aside while the gripper comes down, so it has to try again.
+With --moved somebody moves the stick 8 cm aside while the gripper comes down, so it has to try again. (After 5 cm the
+open gripper still knocks it over.)
 With --wide the stick is 45 mm wide, which pick_up.py has to refuse.
 """
 import math
@@ -78,7 +79,7 @@ def main():
         if move and 'lowering the gripper' in line:
             move = False
             x, y, _ = stick_place()
-            gz('set_pose', 'Pose', f'name: "stick" position: {{x: {x}, y: {y + 0.05}, z: {high / 2}}}')
+            gz('set_pose', 'Pose', f'name: "stick" position: {{x: {x}, y: {y + 0.08}, z: {high / 2}}}')
     run.wait()
     n.check('exit code', run.returncode, int(wide), 0)
     if '--moved' in sys.argv:
