@@ -9,7 +9,7 @@ Channels, directions, limits and calibration of the five servos, and how they st
 | Joint | Channel | Limits | Positive moves it | At 0° | `direction` |
 |---|---|---|---|---|---|
 | `shoulder_pan_joint` | 0 | -55° to 55° | Left | Straight ahead | 1 |
-| `shoulder_lift_joint` | 1 | -60° to 43° | Up | Upper arm 50° up, leaning forwards | 1 |
+| `shoulder_lift_joint` | 1 | -91° to 29° | Up | Upper arm 50° up, leaning forwards | 1 |
 | `wrist_flex_joint` | 2 | -17° to 38° | Up | Bent 94° from the upper arm, so 44° down | -1 |
 | `gripper_joint` | 3 | -45° to 45° | Open | Pads about 25 mm apart | 1 |
 | `camera_tilt_joint` | 4 | -30° to 48° | Up | Level with the body | 1 |
@@ -38,7 +38,7 @@ between 800 and 2200 µs. 126° is the value carried over from `pi_robot`.
 
 | Joint | Turned, of what it was told | `range_deg` | `offset` |
 |---|---|---|---|
-| Shoulder | 96% | 121 | 0 |
+| Shoulder | 96% | 121 | +359 µs |
 | Wrist | 84% | 106 | 0 |
 | Base rotation | 90% | 113 | -12 µs |
 | Gripper | 100% | 126 | 0 |
@@ -101,7 +101,13 @@ top, so change both.
   robot. The camera is safe: it fits between the two side plates of the upper arm.
 - **The gripper has about 6 mm of play at the pads.** They first touch at about -35°, at the tips. Going on to -45°
   takes up the play and gives some grip, but don't leave it pushing for long.
-- **The gripper can't reach the floor.** With the shoulder at its lowest, the fingertips are still about 25 mm above it.
+- **The gripper can hit the floor.** With the shoulder at -77°, the wrist at 38° and the gripper partly open, the
+  fingertips were about 4 mm above the floor and 85 mm in front of the tracks.
+- **The camera's end of travel is at about -30°**, which is also its limit. At -35° its servo already pushes against
+  it.
+- **The shoulder servo was refitted on 2026-12-29** so that the arm reaches the floor. At its centre (1500 µs) the upper
+  arm is 19° above level, which is a shoulder angle of -31°. The offset keeps 0° at 50° above level.
+  Measured afterwards at 0, 29, -50, -65 and -77°: within 1°.
 
 ## Dimensions
 

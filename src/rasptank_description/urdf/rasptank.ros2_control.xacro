@@ -75,7 +75,8 @@
     <!-- Started one by one in this order, each at 0 deg.
          MEASURED on 2026-12-27 with tools/pose_arm.py: range_deg is how far the servo really turns
          from min_us to max_us. 126 means exactly as told. The camera was measured on 2026-12-28 with tools/measure_camera_tilt.py.
-         offset puts the base straight ahead and the camera level at 0. Limits come from rasptank.urdf.xacro. -->
+         offset puts the base straight ahead and the camera level at 0.
+         The shoulder servo's centre is at -31 deg, the upper arm 19 deg above level (refitted 2026-12-29). Limits come from rasptank.urdf.xacro. -->
     <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="${camera_min}" max_limit="${camera_max}"
                        range_deg="110" offset="-109"/>
     <xacro:servo_joint name="gripper_joint" channel="3" min_limit="${-gripper_limit}" max_limit="${gripper_limit}"/>
@@ -84,7 +85,7 @@
     <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="${-pan_limit}" max_limit="${pan_limit}"
                        range_deg="113" offset="-12"/>
     <xacro:servo_joint name="shoulder_lift_joint" channel="1" min_limit="${shoulder_min}" max_limit="${shoulder_max}"
-                       range_deg="121"/>
+                       range_deg="121" offset="359"/>
   </xacro:macro>
 
   <xacro:macro name="imu_sensor">

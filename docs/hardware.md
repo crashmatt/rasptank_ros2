@@ -22,6 +22,21 @@ circuit diagram (`Circuit-Schematic-Adeept_Robot-HAT.pdf`, in the kit's tutorial
 | Line sensor | 3 infrared sensors | GPIO. Not used by the software yet |
 | Camera | OV5647 | Pi's camera connector |
 
+## Names of the arm's parts
+
+![Side views of the arm: names of its parts, and the angles measured from level](images/arm-names.svg)
+
+| Name | What it is |
+|---|---|
+| Base | Turns the whole arm left and right |
+| Shoulder joint | Raises and lowers the upper arm. 0° is 50° above level, so -50° is level |
+| Upper arm | Shoulder joint to wrist joint, 120 mm |
+| Wrist joint | Tilts the gripper. At 0° the gripper is bent 94° from the upper arm |
+| Gripper | Wrist joint to fingertips, 134 mm open to 156 mm closed |
+
+The right-hand picture is calculated. On the robot, the same pose came within about 1 cm of it. The shoulder's software
+limit is -91°, 41° below level. Channels, limits and calibration are in [Arm and camera servos](servos.md).
+
 ## GPIO pins
 
 | GPIO | Header pin | Used for | Direction |

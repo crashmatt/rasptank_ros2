@@ -38,7 +38,7 @@
 <tr>
 <td><code>shoulder_lift_joint</code></td>
 <td>1</td>
-<td>-60° to 43°</td>
+<td>-91° to 29°</td>
 <td>Up</td>
 <td>Upper arm 50° up, leaning forwards</td>
 <td>1</td>
@@ -98,7 +98,7 @@ between 800 and 2200 µs. 126° is the value carried over from <code>pi_robot</c
 <td>Shoulder</td>
 <td>96%</td>
 <td>121</td>
-<td>0</td>
+<td>+359 µs</td>
 </tr>
 <tr>
 <td>Wrist</td>
@@ -173,7 +173,13 @@ top, so change both.</p>
   robot. The camera is safe: it fits between the two side plates of the upper arm.</li>
 <li><strong>The gripper has about 6 mm of play at the pads.</strong> They first touch at about -35°, at the tips. Going on to -45°
   takes up the play and gives some grip, but don't leave it pushing for long.</li>
-<li><strong>The gripper can't reach the floor.</strong> With the shoulder at its lowest, the fingertips are still about 25 mm above it.</li>
+<li><strong>The gripper can hit the floor.</strong> With the shoulder at -77°, the wrist at 38° and the gripper partly open, the
+  fingertips were about 4 mm above the floor and 85 mm in front of the tracks.</li>
+<li><strong>The camera's end of travel is at about -30°</strong>, which is also its limit. At -35° its servo already pushes against
+  it.</li>
+<li><strong>The shoulder servo was refitted on 2026-12-29</strong> so that the arm reaches the floor. At its centre (1500 µs) the upper
+  arm is 19° above level, which is a shoulder angle of -31°. The offset keeps 0° at 50° above level.
+  Measured afterwards at 0, 29, -50, -65 and -77°: within 1°.</li>
 </ul>
 <h2 id="dimensions">Dimensions</h2>
 <p>Measured from photos with a ruler on 2026-12-27, to within 2 to 5 mm.</p>

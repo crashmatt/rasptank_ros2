@@ -162,7 +162,7 @@ class ApproachObject(FaceObject):
         if place is None:
             return None
         log.info('raising the arm')
-        self.move(self.arm, {'shoulder_lift_joint': math.radians(40), 'wrist_flex_joint': math.radians(30)}, 2.5)
+        self.move(self.arm, {'shoulder_lift_joint': math.radians(29), 'wrist_flex_joint': math.radians(30)}, 2.5)
         confirmed = False
         for _ in range(8):
             place = self.face(place)

@@ -21,7 +21,7 @@ def test_closing_squeezes_by_the_same_amount():
 
 def test_reach_is_the_reverse_of_hand():
     length = pu.tool_length(pu.OPEN)
-    for shoulder, wrist in ((-45, 10), (-20, 0), (30, 35), (-55, 30)):
+    for shoulder, wrist in ((-45, 10), (-20, 0), (25, 35), (-85, 30), (-55, 30)):
         assert pu.reach(*pu.hand(shoulder, wrist, length), length) == pytest.approx((shoulder, wrist))
 
 

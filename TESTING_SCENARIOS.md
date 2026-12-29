@@ -33,7 +33,7 @@ ros2 run rqt_joint_trajectory_controller rqt_joint_trajectory_controller
 | Joint | Range |
 |---|---|
 | `shoulder_pan_joint` | -63 to 63 deg |
-| `shoulder_lift_joint` | -63 to 45 deg |
+| `shoulder_lift_joint` | -91 to 29 deg |
 | `wrist_flex_joint` | -20 to 45 deg |
 | `gripper_joint` | -45 to 45 deg |
 | `camera_tilt_joint` | -45 to 45 deg |

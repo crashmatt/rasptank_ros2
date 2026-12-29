@@ -54,10 +54,11 @@
   <xacro:property name="ultrasonic_height" value="0.054"/>
 
   <!-- ===== joint limits (deg) =====
-       The range used since pi_robot, converted to the angles measured on the robot. -->
+       The range used since pi_robot, converted to the angles measured on the robot.
+       Shoulder: servo refitted on 2026-12-29 to reach the floor, upper arm 41 deg below level to 79 above. -->
   <xacro:property name="pan_limit" value="55"/>
-  <xacro:property name="shoulder_min" value="-60"/>
-  <xacro:property name="shoulder_max" value="43"/>
+  <xacro:property name="shoulder_min" value="-91"/>
+  <xacro:property name="shoulder_max" value="29"/>
   <xacro:property name="wrist_min" value="-17"/>
   <xacro:property name="wrist_max" value="38"/>
   <xacro:property name="gripper_limit" value="45"/>

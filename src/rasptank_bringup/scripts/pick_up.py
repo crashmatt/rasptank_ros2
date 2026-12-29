@@ -23,7 +23,7 @@ SHOULDER_Z, UPPER_ARM, RISE = 0.196, 0.120, 0.012
 PALM = 0.058                                                  # wrist to the pivots of the gripper's links
 CRANK, CRANK_ANGLE, CRANK_Y, PAD = 0.0242, 44, 0.0103, 0.015  # m, degrees, m, m
 FINGER = 0.0745
-SHOULDER, WRIST = (-60, 43), (-17, 38)                        # degrees
+SHOULDER, WRIST = (-91, 29), (-17, 38)                        # degrees
 OPEN, SHUT = 40, -45
 
 
@@ -110,7 +110,7 @@ class PickUp(ApproachObject):
         log.info(f'{self.width * 1000:.0f} mm wide: lowering the gripper')
         self.grip(OPEN)
         # Folded first, so that the gripper comes down close to the robot.
-        self.arm_to(40, WRIST[0], 1.5)
+        self.arm_to(SHOULDER[1], WRIST[0], 1.5)
         self.arm_to(way[0][0], WRIST[0], 2.5)
         self.arm_to(*way[0], 1.0)
         for pose in way[1:]:
@@ -119,7 +119,7 @@ class PickUp(ApproachObject):
         log.info('gripping')
         self.grip(angle, 1.5)
         self.arm_to(way[-1][0] + 25, way[-1][1], 2.0)
-        self.arm_to(40, 30, 2.5)
+        self.arm_to(SHOULDER[1], 30, 2.5)
         left = self.range_now()
         if left is not None and left < place[0] - FRONT + 0.08:
             log.error(f'missed it: something is still {left * 100:.0f} cm in front')
