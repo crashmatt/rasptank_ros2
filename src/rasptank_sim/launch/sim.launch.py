@@ -50,6 +50,8 @@ def generate_launch_description():
                               description='true: for calibrate_tracks.py (see bringup)'),
         DeclareLaunchArgument('objects', default_value='false',
                               description='Simulate the camera, and find objects with it'),
+        DeclareLaunchArgument('find_method', default_value='both',
+                              description='How to find them: floor, narrow, colour or both (floor and colour)'),
         DeclareLaunchArgument('world', default_value=PathJoinSubstitution(
             [FindPackageShare('rasptank_sim'), 'worlds', 'arena.sdf'])),
 
@@ -93,7 +95,7 @@ def generate_launch_description():
         Node(package='rasptank_bringup', executable='find_objects.py', name='find_objects',
              parameters=[PathJoinSubstitution(
                  [FindPackageShare('rasptank_bringup'), 'config', 'find_objects.yaml']),
-                 {'method': 'both', 'compressed': False, 'use_sim_time': True}],
+                 {'method': LaunchConfiguration('find_method'), 'compressed': False, 'use_sim_time': True}],
              remappings=[('image', '/camera/image_raw'), ('camera_info', '/camera/camera_info')],
              condition=objects, output='screen'),
 

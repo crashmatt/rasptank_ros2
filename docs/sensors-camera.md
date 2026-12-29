@@ -55,6 +55,7 @@ and the lens calibration, the tilt and the camera's height turn that point into 
 | `method` | How it works |
 |---|---|
 | `floor` (default) | Learns the floor's colours from the bottom of each picture, then follows the floor upwards in every column until something else begins. Any colour of object, on several floors at once, such as wood and a rug |
+| `narrow` | Finds upright things of about the size the gripper can hold: 1 to 8 cm wide and 4 to 17 cm high, of any colour, that clearly differ from what is left and right of them. Shadows, rugs and patches of light are wider or have soft edges |
 | `colour` | Looks for red, green and blue |
 | `both` | Both |
 
@@ -65,6 +66,12 @@ of 4 pictures. Live again, it put a third object at 105 cm (measured: 103 cm),
 8 cm wide (9 cm). It also took the rug's edge at 84 cm for an object, because the rug gets twice as bright further
 away. The search now follows gradual changes in brightness: on all six saved pictures it finds just the real objects.
 
+On 2026-12-29 the floor search failed in a darker room: it took the edge between sunlit and shaded floor for objects
+and missed a small black object and a purple sponge. `narrow` was written for that. On the saved pictures of three
+scenes it finds them in all 14 pictures that show their foot, with 1 false find in 2 of them; the floor search finds
+neither in any. The same pictures were used to write it, so it still has to prove itself live. Choose it with
+`find_method:=narrow`.
+
 ```bash
 ros2 launch rasptank_bringup bringup.launch.py find_objects:=true    # on the robot
 ros2 launch rasptank_sim sim.launch.py objects:=true                 # in simulation, with four boxes to find
@@ -73,7 +80,7 @@ ros2 run rqt_image_view rqt_image_view "/objects/image compressed"   # the pictu
 
 | Topic | Content |
 |---|---|
-| `/objects` | One marker per object, in `base_footprint`: x ahead, y left, size. `ns` is `object` (floor search) or the colour |
+| `/objects` | One marker per object, in `base_footprint`: x ahead, y left, size. `ns` is `object` (floor search), `narrow` or the colour |
 | `/objects/image/compressed` | The picture with the objects marked: cm ahead, and cm to the left (+) or right (-) |
 
 - **The floor must be flat, and the object's foot visible.** With the camera level, it sees the floor from about

@@ -113,6 +113,10 @@ and the lens calibration, the tilt and the camera's height turn that point into 
 <td>Learns the floor's colours from the bottom of each picture, then follows the floor upwards in every column until something else begins. Any colour of object, on several floors at once, such as wood and a rug</td>
 </tr>
 <tr>
+<td><code>narrow</code></td>
+<td>Finds upright things of about the size the gripper can hold: 1 to 8 cm wide and 4 to 17 cm high, of any colour, that clearly differ from what is left and right of them. Shadows, rugs and patches of light are wider or have soft edges</td>
+</tr>
+<tr>
 <td><code>colour</code></td>
 <td>Looks for red, green and blue</td>
 </tr>
@@ -128,6 +132,11 @@ shadow. Since then: the lens height was measured (185 mm), the shadow rule impro
 of 4 pictures. Live again, it put a third object at 105 cm (measured: 103 cm),
 8 cm wide (9 cm). It also took the rug's edge at 84 cm for an object, because the rug gets twice as bright further
 away. The search now follows gradual changes in brightness: on all six saved pictures it finds just the real objects.</p>
+<p>On 2026-12-29 the floor search failed in a darker room: it took the edge between sunlit and shaded floor for objects
+and missed a small black object and a purple sponge. <code>narrow</code> was written for that. On the saved pictures of three
+scenes it finds them in all 14 pictures that show their foot, with 1 false find in 2 of them; the floor search finds
+neither in any. The same pictures were used to write it, so it still has to prove itself live. Choose it with
+<code>find_method:=narrow</code>.</p>
 <pre><code class="language-bash">ros2 launch rasptank_bringup bringup.launch.py find_objects:=true    # on the robot
 ros2 launch rasptank_sim sim.launch.py objects:=true                 # in simulation, with four boxes to find
 ros2 run rqt_image_view rqt_image_view &quot;/objects/image compressed&quot;   # the picture, with distances drawn in
@@ -142,7 +151,7 @@ ros2 run rqt_image_view rqt_image_view &quot;/objects/image compressed&quot;   #
 <tbody>
 <tr>
 <td><code>/objects</code></td>
-<td>One marker per object, in <code>base_footprint</code>: x ahead, y left, size. <code>ns</code> is <code>object</code> (floor search) or the colour</td>
+<td>One marker per object, in <code>base_footprint</code>: x ahead, y left, size. <code>ns</code> is <code>object</code> (floor search), <code>narrow</code> or the colour</td>
 </tr>
 <tr>
 <td><code>/objects/image/compressed</code></td>

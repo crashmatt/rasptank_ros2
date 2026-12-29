@@ -3,13 +3,14 @@
 
   ros2 run rasptank_bringup find_objects.py --ros-args --params-file FILE   settings: config/find_objects.yaml
 
-Two ways, chosen with the parameter method (floor, colour or both):
+Three ways, chosen with the parameter method (floor, narrow, colour, or both for floor and colour):
   floor    learns what the floor looks like from the bottom of the picture, and finds what stands on it
+  narrow   finds upright things the gripper could hold, by their difference from what is left and right of them
   colour   looks for the colours in the settings
 
 Publishes /objects (visualization_msgs/MarkerArray), one marker per object, in base_footprint: x ahead, y left.
-The position is the point where the object's near side touches the floor. ns is "object" or the colour, scale the
-size. The floor search doesn't know the height.
+The position is the point where the object's near side touches the floor. ns is "object", "narrow" or the colour,
+scale the size. The floor search doesn't know the height, narrow and colour measure it.
 Publishes /objects/image/compressed, the picture with the objects drawn in, when somebody watches it.
 It assumes a flat floor. Objects whose foot is outside the picture are not reported.
 """
@@ -214,6 +215,96 @@ def steady(spots, past, need=2):
     return [sum(any(np.hypot(*(s - q)) < 0.05 + 0.05 * far for q in old) for old in past) >= need for s, far in spots]
 
 
+CLEAR = np.float32([30, 9, 13])  # differences in Lab that are clearly visible
+
+
+def without_shadow(lab, part, x, y):
+    """How many rows of an upright patch at x, y are the thing itself. The soft shadow just in front of its foot looks
+    more like the floor beside it than like the thing."""
+    h, w = part.shape
+    body = np.median(lab[y:y + h, x:x + w][part], axis=0)
+    for n in range(h, 2 * h // 3, -1):
+        here = np.flatnonzero(part[n - 1])
+        if len(here):
+            line = lab[y + n - 1]
+            colour = np.median(line[x + here], axis=0)
+            beside = np.vstack([line[max(x + here[0] - 7, 0):max(x + here[0] - 3, 1)],
+                                line[x + here[-1] + 4:x + here[-1] + 8]])
+            floor = np.median(beside, axis=0)
+            if np.linalg.norm((colour - body) / CLEAR) <= np.linalg.norm((colour - floor) / CLEAR):
+                return n
+    return h
+
+
+def stands_out(bgr, distance, focal, widest=0.09, shrink=2):
+    """(clear, lab). clear is how much each pixel differs from what is to its left and to its right within widest (m),
+    1 is clearly visible. distance is that of the floor in each row, in m. A shadow or another floor is wider, so it
+    doesn't count. lab is the smaller picture that it worked on."""
+    small = cv2.resize(bgr, None, fx=1 / shrink, fy=1 / shrink, interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(cv2.GaussianBlur(cv2.medianBlur(small, 3), (0, 0), 0.8), cv2.COLOR_BGR2LAB).astype(np.float32)
+    pixels = widest * focal / shrink / distance[shrink - 1::shrink]
+    sizes = np.array([7, 11, 17, 25, 37, 55, 81, 121])
+    nearest = abs(np.log(pixels[:, None] / sizes)).argmin(axis=1)
+    out = np.zeros(lab.shape[:2], np.float32)
+    for i in np.unique(nearest):
+        rows = np.flatnonzero(nearest == i)
+        rows = slice(rows[0], rows[-1] + 1)
+        line = np.ones((1, sizes[i]), np.uint8)
+        for channel, clear in enumerate(CLEAR):
+            q = lab[rows, :, channel]
+            brighter = q - cv2.morphologyEx(q, cv2.MORPH_OPEN, line)
+            darker = cv2.morphologyEx(q, cv2.MORPH_CLOSE, line) - q
+            out[rows] = np.maximum(out[rows], np.maximum(brighter, darker) / clear)
+    return out, lab
+
+
+def find_narrow(bgr, distance, focal, shrink=2):
+    """Upright patches that stand out with sharp sides: [('narrow', x, y, w, h)] in pixels."""
+    clear, lab = stands_out(bgr, distance, focal, shrink=shrink)
+    mask = cv2.morphologyEx((clear > 1).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    count, label, stats, _ = cv2.connectedComponentsWithStats(mask)
+    height, width = mask.shape
+    out = []
+    for i in range(1, count):
+        x, y, w, h, area = stats[i]
+        if area < 15:
+            continue
+        part = label[y:y + h, x:x + w] == i
+        # The widest run of tall columns: a shadow beside the foot is low.
+        tall = part.sum(0) >= 0.5 * part.sum(0).max()
+        ends = np.flatnonzero(np.diff(np.r_[0, tall.astype(int), 0]))
+        a, b = max(zip(ends[::2], ends[1::2]), key=lambda q: q[1] - q[0])
+        part, x, w = part[:, a:b], x + a, b - a
+        rows = np.flatnonzero(part.sum(1) >= max(1, 0.4 * w))
+        if not len(rows):
+            continue
+        part, y, h = part[rows[0]:rows[-1] + 1], y + rows[0], rows[-1] + 1 - rows[0]
+        h = without_shadow(lab, part, x, y)
+        part = part[:h]
+        # Its foot must be in the picture.
+        if y + h >= height - 2 or x <= 1 or x + w >= width - 1 or part.mean() < 0.5:
+            continue
+        # A light on the floor fades out at its sides, a thing ends there.
+        full = np.flatnonzero(part.any(1))
+        first, last = x + part[full].argmax(1), x + w - 1 - part[full, ::-1].argmax(1)
+        beside = max(np.median(clear[y + full, np.clip(first - 3, 0, None)]),
+                     np.median(clear[y + full, np.clip(last + 3, None, width - 1)]))
+        if beside > 0.45 * np.median(clear[y:y + h, x:x + w][part]):
+            continue
+        # It may lean in the picture: its width is that of a typical row, its place that of its lowest quarter.
+        wide = np.median(part[full].sum(1))
+        middle = x + np.average(np.arange(w), weights=part[-(h // 4 + 1):].sum(0)) + 0.5
+        out.append(('narrow', int(round(shrink * (middle - wide / 2))), int(shrink * y), int(round(shrink * wide)),
+                    int(shrink * h)))
+    return out
+
+
+def could_be_held(width, height):
+    """Whether something of this size (m) is worth going to. pick_up.py decides if it fits the gripper."""
+    return 0.012 <= width <= 0.085 and 0.035 <= height <= 0.17 and height > 0.7 * width
+
+
 def ray(k, d, x, y):
     """Direction of a pixel in the camera's optical frame, with length 1 along the lens."""
     p = cv2.undistortPointsIter(np.float64([[[x, y]]]), k, d, None, None,
@@ -227,6 +318,17 @@ def on_floor(direction, rotation, camera):
     if down[2] > -1e-3:
         return None
     return camera + down * (camera[2] / -down[2])
+
+
+def floor_distance(shape, k, d, rotation, camera, reach):
+    """How far the floor is from the camera in each row, in m, infinite beyond reach."""
+    distance = np.full(shape[0], np.inf)
+    for y in range(shape[0] - 1, 0, -1):
+        spot = on_floor(ray(k, d, shape[1] / 2, y), rotation, camera)
+        if spot is None or np.hypot(*spot[:2]) > reach:
+            break
+        distance[y] = np.linalg.norm(spot - camera)
+    return distance
 
 
 def locate(blob, shape, k, d, rotation, camera, max_distance):
@@ -262,8 +364,8 @@ class FindObjects(Node):
             if len(c) != 4 or not any(c):
                 raise SystemExit(f'find_objects: colour {n} needs [lowest hue, highest hue, saturation, value]')
         self.method = self.declare_parameter('method', 'floor').value
-        if self.method not in ('floor', 'colour', 'both'):
-            raise SystemExit('find_objects: method must be floor, colour or both')
+        if self.method not in ('floor', 'narrow', 'colour', 'both'):
+            raise SystemExit('find_objects: method must be floor, narrow, colour or both')
         self.min_height = self.declare_parameter('min_height', 0.04).value
         self.floor_reach = self.declare_parameter('floor_reach', 1.4).value
         self.min_area = self.declare_parameter('min_area', 60).value
@@ -329,7 +431,15 @@ class FindObjects(Node):
         rotation = rotation_matrix(t.rotation)
         camera = np.array([t.translation.x, t.translation.y, t.translation.z])
         markers, found, standing = MarkerArray(), [], []
-        if self.method != 'colour':
+        if self.method == 'narrow':
+            found = self.narrow(bgr, k, d, rotation, camera)
+            here = self.on_map([place[0] for _, place in found])
+            keep = steady([(p, np.hypot(*q[1][0][:2])) for p, q in zip(here, found)], self.past)
+            self.past.append(here)
+            found = [q for q, ok in zip(found, keep) if ok]
+            for _, place in found:
+                markers.markers.append(self.marker(m.header.stamp, len(markers.markers), 'narrow', *place))
+        elif self.method != 'colour':
             standing = self.standing(bgr, k, d, rotation, camera)
             here = self.on_map([spot for spot, _, _ in standing])
             keep = steady([(p, np.hypot(*q[0][:2])) for p, q in zip(here, standing)], self.past)
@@ -338,7 +448,7 @@ class FindObjects(Node):
             for spot, width, _ in standing:
                 markers.markers.append(
                     self.marker(m.header.stamp, len(markers.markers), 'object', spot, width, self.min_height))
-        for blob in find_blobs(bgr, self.colours, self.min_area) if self.method != 'floor' else []:
+        for blob in find_blobs(bgr, self.colours, self.min_area) if self.method in ('colour', 'both') else []:
             place = locate(blob, bgr.shape, k, d, rotation, camera, self.max_distance)
             found.append((blob, place))
             if place:
@@ -363,16 +473,25 @@ class FindObjects(Node):
         def place(x, y):
             spot = on_floor(ray(k, d, x, y), rotation, camera)
             return spot if spot is not None and np.hypot(*spot[:2]) <= self.floor_reach else None
-        distance = np.full(height, np.inf)
-        for y in range(height - 1, 0, -1):
-            spot = place(width / 2, y)
-            if spot is None:
-                break
-            distance[y] = np.linalg.norm(spot - camera)
+        distance = floor_distance(bgr.shape, k, d, rotation, camera, self.floor_reach)
         # The lowest rows can't show a foot: the object may go on below the picture.
         feet = [(x, y if y is None or y < height - 5 else None)
                 for x, y in find_standing(bgr, distance, k[1, 1], self.min_height)]
         return group_feet(feet, place)
+
+    def narrow(self, bgr, k, d, rotation, camera):
+        """[(blob, (floor point, width, height))] of upright things of the right size."""
+        distance = floor_distance(bgr.shape, k, d, rotation, camera, self.floor_reach)
+        known = np.isfinite(distance)
+        if not known.any():
+            return []
+        distance[~known] = distance[known].max()  # the upper part of things that stand near the end of the reach
+        out = []
+        for blob in find_narrow(bgr, distance, k[1, 1]):
+            place = locate(blob, bgr.shape, k, d, rotation, camera, self.floor_reach)
+            if place and could_be_held(*place[1:]):
+                out.append((blob, place))
+        return out
 
     def marker(self, stamp, number, colour, spot, width, height):
         o = Marker(ns=colour, id=number, type=Marker.CYLINDER, action=Marker.ADD)

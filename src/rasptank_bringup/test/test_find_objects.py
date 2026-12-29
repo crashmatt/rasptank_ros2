@@ -144,3 +144,56 @@ def test_the_leaning_sides_of_a_tall_thing_are_not_its_width():
     assert fo.without_sides([(x, y) for x, y in foot + side]) == foot
     slanted = [(x, 300 + x // 2) for x in range(0, 200, 4)]  # a wall that goes away from the camera
     assert fo.without_sides(slanted) == slanted
+
+
+def narrow(img, r):
+    return [place for _, place in fo.FindObjects.narrow(SimpleNamespace(floor_reach=1.4), img, K, D, r, CAMERA)]
+
+
+def upright(img, r, spot, width, height, colour):
+    """Draw an upright thing with its foot at spot, as the camera sees it."""
+    (x, y0), (_, y1) = pixel((*spot, 0), r), pixel((*spot, height), r)
+    half = width / 2 / np.linalg.norm(np.subtract((*spot, 0), CAMERA)) * K[1, 1]
+    cv2.rectangle(img, (round(x - half), round(y1)), (round(x + half) - 1, round(y0)), colour, -1)
+
+
+@pytest.mark.parametrize('tilt', [0, -15, -25])
+def test_narrow_thing(tilt):
+    r = looking(tilt)
+    img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
+    img[:, 400:] = (40, 90, 112)  # a shadow over the right part of the floor
+    upright(img, r, (0.62, 0.05), 0.027, 0.09, (110, 60, 90))
+    img = np.clip(img + np.random.default_rng(1).normal(0, 6, img.shape), 0, 255).astype(np.uint8)
+    found = narrow(img, r)
+    assert len(found) == 1
+    spot, width, height = found[0]
+    assert np.allclose(spot[:2], (0.62, 0.05), atol=0.02)
+    assert width == pytest.approx(0.027, abs=0.006) and height == pytest.approx(0.09, abs=0.012)
+
+
+def test_no_narrow_thing_in_a_patch_of_light():
+    y, x = np.mgrid[0:480, 0:640]
+    glow = 70 * np.exp(-((x - 320) / 22.0) ** 2 - ((y - 330) / 60.0) ** 2)
+    img = np.clip(np.full((480, 640, 3), (75, 130, 160), float) + glow[..., None], 0, 255).astype(np.uint8)
+    assert narrow(img, looking(0)) == []
+
+
+def test_narrow_thing_whose_foot_is_not_in_the_picture():
+    r = looking(0)
+    img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
+    cv2.rectangle(img, (300, 380), (325, 479), (110, 60, 90), -1)
+    assert narrow(img, r) == []
+
+
+def test_what_could_be_held():
+    assert fo.could_be_held(0.027, 0.09) and fo.could_be_held(0.022, 0.05)
+    assert not fo.could_be_held(0.03, 0.02) and not fo.could_be_held(0.20, 0.10) and not fo.could_be_held(0.04, 0.4)
+
+
+def test_the_shadow_before_the_foot_is_not_part_of_a_narrow_thing():
+    r = looking(0)
+    img = np.full((480, 640, 3), (150, 150, 150), np.uint8)
+    upright(img, r, (0.58, 0.05), 0.022, 0.03, (95, 95, 95))
+    upright(img, r, (0.61, 0.05), 0.022, 0.05, (30, 78, 19))
+    (spot, _, height), = narrow(img, r)
+    assert spot[0] == pytest.approx(0.61, abs=0.012) and height == pytest.approx(0.05, abs=0.01)

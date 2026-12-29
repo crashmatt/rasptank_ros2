@@ -115,7 +115,9 @@ def generate_launch_description():
                                   OrSubstitution(use_mock_hardware, use_sim)),
                               description='Start the Pi camera. Default: only on real hardware'),
         DeclareLaunchArgument('find_objects', default_value='false',
-                              description='Find coloured objects on the floor with the camera'),
+                              description='Find objects on the floor with the camera'),
+        DeclareLaunchArgument('find_method', default_value='floor',
+                              description='How to find them: floor, narrow, colour or both (floor and colour)'),
         DeclareLaunchArgument('use_ultrasonic',
                               default_value='false' if ultrasonic_service_on() else NotSubstitution(use_sim),
                               description='Start the ultrasonic rangefinder. Default: not in simulation, '
@@ -197,7 +199,8 @@ def generate_launch_description():
              output='screen'),
 
         Node(package='rasptank_bringup', executable='find_objects.py', name='find_objects',
-             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'find_objects.yaml'])],
+             parameters=[PathJoinSubstitution([bringup_pkg, 'config', 'find_objects.yaml']),
+                         {'method': LaunchConfiguration('find_method')}],
              remappings=[('image/compressed', '/camera/image_raw/compressed'),
                          ('camera_info', '/camera/camera_info')],
              condition=IfCondition(LaunchConfiguration('find_objects')),
