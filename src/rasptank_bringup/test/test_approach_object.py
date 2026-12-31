@@ -47,6 +47,13 @@ def test_pushes_learn_what_they_do():
     assert ao.push_rate(0.02, 0.02, 0.45) == 0  # it turns there by itself
 
 
+def test_pushes_are_longer_far_away_and_after_one_that_did_nothing():
+    assert ao.push_seconds(0.30, 0.45) == pytest.approx(0.30)
+    assert ao.push_seconds(0.02, 0.45) < ao.push_seconds(0.10, 0.45) < 0.15
+    assert ao.push_seconds(0.02, 0.45, 2.0) == pytest.approx(2 * ao.push_seconds(0.02, 0.45), abs=0.04)
+    assert ao.push_seconds(0.02, 0.45, 100) <= ao.PUSH_TIME
+
+
 def test_lines_up_again_before_the_last_pushes():
     assert ao.is_askew((ao.FRONT + 0.18, 0.039)) and ao.is_askew((ao.FRONT + 0.17, -0.03))
     assert not ao.is_askew((ao.FRONT + 0.18, 0.015))

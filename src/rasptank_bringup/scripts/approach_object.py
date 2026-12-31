@@ -29,7 +29,8 @@ FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
 LENS_X, LENS_Z = 0.072, 0.185
 LAST_LOOK = 0.165, 0.235  # m in front. Any closer, the object's foot is below the picture
 LOWEST_TILT = -26  # degrees. The camera's end of travel is at about -28
-PUSH_TIME = 0.15  # s, the longest. The same as in obstacle_stop.yaml
+PUSH_TIME = 0.30  # s, the longest. The same as in obstacle_stop.yaml
+TURN_TIME = 0.15  # s, the push for which PUSH_TURN was measured
 # What a push does: at first as in the simulation, then learned from each push. The real robot on a wooden floor
 # moved 0.2 m/s times its length instead of 0.45, and turned 0.1 s times the commanded rate instead of 0.45.
 PUSH_TRAVEL, PUSH_TURN = 0.45, 0.45
@@ -57,6 +58,13 @@ def push_rate(aim, twist, turn):
     """rad/s for a push that turns by aim (radians), but at most about 3.4 degrees: stronger ones can jump much further.
     twist is what a push turns by itself, turn how much it turns for each rad/s."""
     return max(min(max(min(aim, 0.06), -0.06) - twist, 0.06), -0.06) / turn
+
+
+def push_seconds(left, travel, boost=1.0):
+    """How long to push with this much left to go (m). At first at most half of it, as a push can go further than
+    expected. boost: more, after pushes that didn't move it."""
+    seconds = left / travel if left < 0.05 else max(left / 2, 0.05) / travel
+    return max(min(PUSH_TIME, seconds * boost), 0.06)
 
 
 def in_beam(place, width=0.02, half_angle=6.0):
@@ -170,7 +178,8 @@ class ApproachObject(FaceObject):
         """One push, at most this long, turning a little towards aim (radians to the left) and against the twist
         that the last pushes had by themselves. Returns how far it turned the robot."""
         begin, yaw = time.monotonic(), self.odom
-        rate = push_rate(aim, self.twist, self.push_turn)
+        share = seconds / TURN_TIME  # a longer push also turns further
+        rate = push_rate(aim, self.twist, self.push_turn * share)
         try:
             while time.monotonic() < begin + seconds:
                 self.ask.publish(Float32(data=float(self.low_distance if self.is_low else self.distance)))
@@ -181,8 +190,8 @@ class ApproachObject(FaceObject):
         self.wait(1.0)
         angle = wrap(self.odom - yaw)
         if abs(rate) >= 0.1:
-            self.push_turn = learned(self.push_turn, (angle - self.twist) / rate, 0.1, 0.6)
-        self.twist = learned(self.twist, angle - rate * self.push_turn, -0.06, 0.06)
+            self.push_turn = learned(self.push_turn, (angle - self.twist) / rate / share, 0.1, 0.6)
+        self.twist = learned(self.twist, angle - rate * self.push_turn * share, -0.06, 0.06)
         self.get_logger().debug(f'push {seconds:.2f} s at {rate:+.2f} rad/s turned it {math.degrees(angle):+.1f}')
         return angle
 
@@ -241,7 +250,7 @@ class ApproachObject(FaceObject):
             log.info("the ultrasonic sensor doesn't see it: going on by the camera, as for a "
                      + ('low' if self.is_low else 'tall') + ' thing')
         distance = self.low_distance if self.is_low else self.distance
-        blind, moved, again_from_afar = False, [], 2
+        blind, moved, again_from_afar, boost = False, [], 2, 1.0
         behind = seen if seen is not None else self.range_now()  # what the sensor sees over a low thing
         for _ in range(self.pushes):
             ahead = place[0] - FRONT
@@ -249,7 +258,7 @@ class ApproachObject(FaceObject):
                 break
             # One more look from as near as possible, so that little is left to reckoning.
             goal = LAST_LOOK[0] + 0.01 if self.unseen and ahead > LAST_LOOK[0] + 0.03 else distance
-            seconds = max(min(PUSH_TIME, (ahead - goal) / self.push_travel), 0.06)
+            seconds = push_seconds(ahead - goal, self.push_travel, boost)
             before_push = place
             angle = self.push(seconds, math.atan2(place[1], place[0]))
             place = turned((place[0] - self.push_travel * seconds, place[1]), angle)  # about
@@ -270,6 +279,7 @@ class ApproachObject(FaceObject):
             else:
                 seen = None
             moved.append(ahead - (place[0] - FRONT))
+            boost = min(1.5 * boost, 4.0) if moved[-1] < 0.004 else 1.0  # it didn't get going
             if len(moved) >= 8 and sum(moved[-8:]) < 0.01:
                 log.error("the pushes don't move it")
                 return None
