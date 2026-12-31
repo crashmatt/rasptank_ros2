@@ -1,5 +1,6 @@
 # Objects on the floor, see scripts/find_objects.py.
-find_objects:
+# For any node name: under its own name, the file would win over find_method:= at the start.
+/**:
   ros__parameters:
     # floor: whatever stands on the floor, by comparing with the floor in front. colour: the colours below. Or both.
     method: floor

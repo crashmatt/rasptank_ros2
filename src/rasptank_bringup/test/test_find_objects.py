@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 import pytest
+import yaml
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
 import find_objects as fo  # noqa: E402
@@ -197,3 +198,9 @@ def test_the_shadow_before_the_foot_is_not_part_of_a_narrow_thing():
     upright(img, r, (0.61, 0.05), 0.022, 0.05, (30, 78, 19))
     (spot, _, height), = narrow(img, r)
     assert spot[0] == pytest.approx(0.61, abs=0.012) and height == pytest.approx(0.05, abs=0.01)
+
+
+def test_the_start_option_wins_over_the_settings_file():
+    """Settings under the node's own name would win over find_method:=."""
+    file = Path(__file__).parents[1] / 'config' / 'find_objects.yaml'
+    assert list(yaml.safe_load(file.read_text())) == ['/**']
