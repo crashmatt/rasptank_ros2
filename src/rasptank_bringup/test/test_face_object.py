@@ -24,6 +24,12 @@ def test_same_place():
     assert fo.same_place((0.7, 0), []) is None
 
 
+def test_the_log_says_what_was_seen_instead():
+    assert fo.seen_instead((0.349, 0), {(0.489, 0.02)}) == (
+        'expected 26 cm ahead, +0 cm to the left, seen 40 cm ahead, +2 cm to the left')
+    assert fo.seen_instead((0.349, 0), set()).endswith('seen nothing')
+
+
 def test_turned():
     """After turning towards something on the left, it is straight ahead."""
     x, y = fo.turned((0.6, 0.6), math.pi / 4)

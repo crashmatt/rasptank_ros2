@@ -38,6 +38,13 @@ def same_place(place, places, reach=0.12):
     return best if best is not None and math.dist(best, place) <= reach else None
 
 
+def seen_instead(expected, places):
+    """For the log, when an expected object isn't found. Distances from the front of the tracks."""
+    def text(p):
+        return f'{(p[0] - 0.089) * 100:.0f} cm ahead, {p[1] * 100:+.0f} cm to the left'
+    return f'expected {text(expected)}, seen ' + ('; '.join(map(text, sorted(places))) or 'nothing')
+
+
 def lasting(pictures, within, need, reach=0.05):
     """The nearest place that has something in at least need of these pictures, as seen in the newest of them. Things
     that are only there now and then are noise, such as the edge of a shadow."""
@@ -134,6 +141,8 @@ class FaceObject(Node):
                 got = same_place(expected, places, reach) if expected else lasting(pictures, self.within, 4)
                 if got:
                     return got
+        if expected:
+            self.get_logger().info(seen_instead(expected, {p for places in pictures for p in places}))
         return None
 
     def swing(self, angle):

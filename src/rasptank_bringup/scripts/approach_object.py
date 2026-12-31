@@ -147,9 +147,9 @@ class ApproachObject(FaceObject):
         publisher.publish(JointTrajectory(joint_names=list(joints), points=[point]))
         self.wait(seconds + 0.3)
 
-    def look_at(self, place, patience=8.0):
+    def look_at(self, place, patience=8.0, reach=0.15):
         self.move(self.tilt, {'camera_tilt_joint': tilt_for(place)}, 0.6)
-        return self.look(place, patience, reach=0.15)
+        return self.look(place, patience, reach)
 
     def drive(self, metres, place):
         """Drive towards a place by the odometry, which can be a third short, or until the obstacle stop holds it.
@@ -236,7 +236,9 @@ class ApproachObject(FaceObject):
             self.height = self.heights.get(place, self.height)
             if ahead < 0.42:  # from here on obstacle_stop would hold it
                 break
-            place = self.look_at(self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place))
+            # The tracks can roll a third further or shorter than the odometry says.
+            place = self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place)
+            place = self.look_at(place, reach=0.25)
             if place is None:
                 log.error('lost it')
                 return None
