@@ -126,9 +126,12 @@ Measured from photos with a ruler on 2026-12-27, to within 2 to 5 mm.
 | Fingers above the line through the wrist pivot | 12 mm |
 | Arm, to the right of the base's axis | 6 mm |
 | Base's axis, behind the front of the tracks | 64 mm |
-| Camera: above the ground, in front of the base's axis, to the right | 190, 47, 12 mm |
+| Camera: above the ground, in front of the base's axis, to the right | 185, 47, 12 mm |
+| Camera turned to the left of where the arm points | 3° |
 
 - **The camera turns with the base of the arm.**
+- The 3° were found on 2026-12-31 (`camera_turned` in the model): an object 60 cm straight ahead, at which the arm
+  pointed, seemed to be 3 cm to the right. If the camera is ever moved on its mount, repeat this.
 - Each finger hangs on two parallel links, 24 mm long, so it slides sideways and a little forwards as it closes.
 
 ## Where it is set

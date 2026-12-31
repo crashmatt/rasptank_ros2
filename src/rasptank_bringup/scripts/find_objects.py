@@ -218,6 +218,39 @@ def steady(spots, past, need=2):
 CLEAR = np.float32([30, 9, 13])  # differences in Lab that are clearly visible
 
 
+SHARP = 1.0  # how clearly a thing differs from the floor just beside it
+
+
+def differ(a, b):
+    """How clearly two colours differ, 1 is clearly visible."""
+    return float(abs((a - b) / CLEAR).max())
+
+
+def colours(lab, rows, first, last):
+    """The usual colour in these rows between first and last, just left of that, and just right of it."""
+    width = lab.shape[1]
+    middle = lab[rows, np.clip((first + last) // 2 + np.array([[-1], [0], [1]]), 0, width - 1)]
+    left = lab[rows, np.clip(first - np.array([[3], [4]]), 0, width - 1)]
+    right = lab[rows, np.clip(last + np.array([[3], [4]]), 0, width - 1)]
+    return [np.median(q.reshape(-1, 3), axis=0) for q in (middle, left, right)]
+
+
+def sharpness(lab, rows, first, last):
+    """How much of the difference between a patch and its surroundings happens right at its edge, from 0 to 1, on the
+    side where that is less. A patch of light fades out slowly."""
+    width = lab.shape[1]
+
+    def line(x):
+        return np.median(lab[rows][:, np.clip(x, 0, width - 1)], axis=(0, 1))
+    middle = (first + last) // 2
+    body = line([middle - 1, middle, middle + 1])
+    out = []
+    for edge, side in ((first, -1), (last, 1)):
+        step = differ(line([edge + 3 * side]), line([edge - 3 * side]))
+        out.append(step / max(differ(line([edge + 6 * side, edge + 7 * side, edge + 8 * side]), body), 0.5))
+    return min(out)
+
+
 def without_shadow(lab, part, x, y):
     """How many rows of an upright patch at x, y are the thing itself. The soft shadow just in front of its foot looks
     more like the floor beside it than like the thing."""
@@ -285,13 +318,21 @@ def find_narrow(bgr, distance, focal, shrink=2):
         # Its foot must be in the picture.
         if y + h >= height - 2 or x <= 1 or x + w >= width - 1 or part.mean() < 0.5:
             continue
-        # A light on the floor fades out at its sides, a thing ends there.
         full = np.flatnonzero(part.any(1))
         first, last = x + part[full].argmax(1), x + w - 1 - part[full, ::-1].argmax(1)
-        beside = max(np.median(clear[y + full, np.clip(first - 3, 0, None)]),
-                     np.median(clear[y + full, np.clip(last + 3, None, width - 1)]))
-        if beside > 0.45 * np.median(clear[y:y + h, x:x + w][part]):
+        body, *sides = colours(lab, y + full, first, last)
+        if min(differ(body, side) for side in sides) < SHARP:
             continue
+        middle = np.arange(y + h // 3, max(y + h - 1, y + h // 3 + 1))
+        if sharpness(lab, middle, int(np.median(first)), int(np.median(last))) < 0.5:
+            continue
+        # Its upper part may stand out less from what is behind it: follow its colour upwards.
+        left, right = int(np.median(first)), int(np.median(last))
+        while y > 0:
+            line, *sides = colours(lab, np.arange(max(y - 2, 0), y), left, right)
+            if differ(line, body) > 0.8 or max(differ(line, side) for side in sides) < 0.7:
+                break
+            y, h = max(y - 2, 0), h + min(y, 2)
         # It may lean in the picture: its width is that of a typical row, its place that of its lowest quarter.
         wide = np.median(part[full].sum(1))
         middle = x + np.average(np.arange(w), weights=part[-(h // 4 + 1):].sum(0)) + 0.5

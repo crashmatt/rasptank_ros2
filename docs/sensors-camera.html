@@ -134,9 +134,10 @@ of 4 pictures. Live again, it put a third object at 105 cm (measured: 103 cm),
 away. The search now follows gradual changes in brightness: on all six saved pictures it finds just the real objects.</p>
 <p>On 2026-12-29 the floor search failed in a darker room: it took the edge between sunlit and shaded floor for objects
 and missed a small black object and a purple sponge. <code>narrow</code> was written for that. On the saved pictures of three
-scenes it finds them in all 14 pictures that show their foot, with 1 false find in 2 of them; the floor search finds
-neither in any. The same pictures were used to write it, so it still has to prove itself live. Choose it with
-<code>find_method:=narrow</code>.</p>
+scenes it finds them in all 14 pictures that show their foot; the floor search finds neither in any.
+Live on 2026-12-31 it first missed a white object in shadow, 95 cm away. After an improvement it found that one and a red
+object (30 mm wide, 60 cm away) steadily: 1 cm off in distance, 2 mm in width. It also reports real things that
+can't be picked up, such as the leg of a cupboard. Choose it with <code>find_method:=narrow</code>.</p>
 <pre><code class="language-bash">ros2 launch rasptank_bringup bringup.launch.py find_objects:=true    # on the robot
 ros2 launch rasptank_sim sim.launch.py objects:=true                 # in simulation, with four boxes to find
 ros2 run rqt_image_view rqt_image_view &quot;/objects/image compressed&quot;   # the picture, with distances drawn in

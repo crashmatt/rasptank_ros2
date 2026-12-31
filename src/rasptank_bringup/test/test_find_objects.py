@@ -204,3 +204,13 @@ def test_the_start_option_wins_over_the_settings_file():
     """Settings under the node's own name would win over find_method:=."""
     file = Path(__file__).parents[1] / 'config' / 'find_objects.yaml'
     assert list(yaml.safe_load(file.read_text())) == ['/**']
+
+
+def test_narrow_thing_before_a_background_like_itself():
+    """Its upper half stands out less, because something of nearly the same colour is behind it on one side."""
+    r = looking(0)
+    img = np.full((480, 640, 3), (125, 150, 165), np.uint8)
+    img[:330, :318] = (95, 105, 110)
+    upright(img, r, (0.95, 0.05), 0.035, 0.11, (95, 98, 105))
+    found = narrow(img, r)
+    assert len(found) == 1 and np.allclose(found[0][0][:2], (0.95, 0.05), atol=0.03)

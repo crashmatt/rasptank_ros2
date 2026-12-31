@@ -51,6 +51,7 @@
   <xacro:property name="camera_lens_x" value="0.047"/>
   <xacro:property name="camera_offset_y" value="-0.012"/>  <!-- to the right -->
   <xacro:property name="camera_height" value="0.185"/>
+  <xacro:property name="camera_turned" value="3"/>  <!-- degrees to the left of where the arm points, as measured -->
   <xacro:property name="ultrasonic_height" value="0.054"/>
 
   <!-- ===== joint limits (deg) =====
@@ -317,7 +318,7 @@
   <joint name="camera_tilt_joint" type="revolute">
     <parent link="shoulder_pan_link"/>
     <child link="camera_tilt_link"/>
-    <origin xyz="${camera_tilt_x} ${camera_offset_y} ${camera_height - deck_height}"/>
+    <origin xyz="${camera_tilt_x} ${camera_offset_y} ${camera_height - deck_height}" rpy="0 0 ${camera_turned*d2r}"/>
     <axis xyz="0 -1 0"/>
     <limit lower="${camera_min*d2r}" upper="${camera_max*d2r}" velocity="${servo_velocity}" effort="${servo_effort}"/>
   </joint>

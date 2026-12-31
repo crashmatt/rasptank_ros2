@@ -68,9 +68,10 @@ away. The search now follows gradual changes in brightness: on all six saved pic
 
 On 2026-12-29 the floor search failed in a darker room: it took the edge between sunlit and shaded floor for objects
 and missed a small black object and a purple sponge. `narrow` was written for that. On the saved pictures of three
-scenes it finds them in all 14 pictures that show their foot, with 1 false find in 2 of them; the floor search finds
-neither in any. The same pictures were used to write it, so it still has to prove itself live. Choose it with
-`find_method:=narrow`.
+scenes it finds them in all 14 pictures that show their foot; the floor search finds neither in any.
+Live on 2026-12-31 it first missed a white object in shadow, 95 cm away. After an improvement it found that one and a red
+object (30 mm wide, 60 cm away) steadily: 1 cm off in distance, 2 mm in width. It also reports real things that
+can't be picked up, such as the leg of a cupboard. Choose it with `find_method:=narrow`.
 
 ```bash
 ros2 launch rasptank_bringup bringup.launch.py find_objects:=true    # on the robot
