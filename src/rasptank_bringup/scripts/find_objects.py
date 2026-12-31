@@ -235,20 +235,21 @@ def colours(lab, rows, first, last):
     return [np.median(q.reshape(-1, 3), axis=0) for q in (middle, left, right)]
 
 
-def sharpness(lab, rows, first, last):
-    """How much of the difference between a patch and its surroundings happens right at its edge, from 0 to 1, on the
-    side where that is less. A patch of light fades out slowly."""
+def has_sharp_sides(lab, rows, first, last):
+    """A patch of light fades out slowly: only a small part of its difference from the surroundings happens right at its
+    edge. A thing in two colours can have a small part there too, but its edge is still clearly visible. first and last
+    are the edges in each of the rows: a thing leans in the picture when the camera looks down at it from the side."""
     width = lab.shape[1]
 
-    def line(x):
-        return np.median(lab[rows][:, np.clip(x, 0, width - 1)], axis=(0, 1))
-    middle = (first + last) // 2
-    body = line([middle - 1, middle, middle + 1])
-    out = []
+    def line(x, *offsets):
+        across = np.clip(x + np.array(offsets)[:, None], 0, width - 1)
+        return np.median(lab[rows, across], axis=(0, 1))
+    body = line((first + last) // 2, -1, 0, 1)
     for edge, side in ((first, -1), (last, 1)):
-        step = differ(line([edge + 3 * side]), line([edge - 3 * side]))
-        out.append(step / max(differ(line([edge + 6 * side, edge + 7 * side, edge + 8 * side]), body), 0.5))
-    return min(out)
+        step = differ(line(edge, 3 * side), line(edge, -3 * side))
+        if step < 1.4 and step < 0.6 * max(differ(line(edge, 6 * side, 7 * side, 8 * side), body), 0.5):
+            return False
+    return True
 
 
 def without_shadow(lab, part, x, y):
@@ -323,8 +324,8 @@ def find_narrow(bgr, distance, focal, shrink=2):
         body, *sides = colours(lab, y + full, first, last)
         if min(differ(body, side) for side in sides) < SHARP:
             continue
-        middle = np.arange(y + h // 3, max(y + h - 1, y + h // 3 + 1))
-        if sharpness(lab, middle, int(np.median(first)), int(np.median(last))) < 0.5:
+        lower = (full >= h // 3) & (full < max(h - 1, h // 3 + 1))
+        if not lower.any() or not has_sharp_sides(lab, y + full[lower], first[lower], last[lower]):
             continue
         # Its upper part may stand out less from what is behind it: follow its colour upwards.
         left, right = int(np.median(first)), int(np.median(last))

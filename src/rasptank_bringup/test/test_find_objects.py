@@ -179,6 +179,21 @@ def test_no_narrow_thing_in_a_patch_of_light():
     assert narrow(img, looking(0)) == []
 
 
+def test_narrow_thing_that_leans_and_has_two_colours():
+    """Like a worn sponge: dark with a pale side, and slanted in the picture. A shadow touches it."""
+    img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
+    cv2.fillPoly(img, [np.int32([(180, 262), (276, 235), (276, 252)])], (40, 90, 112))
+    cv2.fillPoly(img, [np.int32([(258, 160), (290, 158), (316, 300), (282, 302)])], (110, 40, 50))
+    cv2.fillPoly(img, [np.int32([(290, 158), (300, 162), (322, 298), (312, 300)])], (190, 185, 190))
+    img = cv2.GaussianBlur(np.clip(img + np.random.default_rng(1).normal(0, 6, img.shape), 0, 255).astype(np.uint8),
+                           (0, 0), 1)
+    r = looking(-22)
+    (spot, width, height), = narrow(img, r)
+    assert np.allclose(pixel(spot, r), (300, 301), atol=8)
+    assert np.allclose(pixel((*spot[:2], height), r)[1], 159, atol=5)
+    assert 0.015 < width < 0.036
+
+
 def test_narrow_thing_whose_foot_is_not_in_the_picture():
     r = looking(0)
     img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
