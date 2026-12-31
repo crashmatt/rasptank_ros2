@@ -55,9 +55,12 @@ What has been tested, what is still an estimate, and why things were built this 
 1. Track test: which motor is on which side, and which way it turns. Then friction calibration.
 2. Battery monitor with an INA228, see [below](#battery-monitor-plan).
 3. Line sensor.
-4. Trying `face_object.py`, `approach_object.py` and `pick_up.py` on the robot: only tested in the simulation so far. The pushes were measured on a wooden floor on 2026-12-28: 2 to 4 cm each instead of 7, and they need four times stronger steering than in the simulation. `approach_object.py` learns both as it goes.
+4. Picking up on the robot: it lifted a 100 mm high cardboard box on 2026-12-31, after five failed attempts. Still to try: low objects, soft ones such as a sponge, a second try after a miss, and other floors. A push moved it between 0 and 12 cm.
 5. Trying the floor search of `find_objects` while driving, and on other floors. Standing still on wood and a rug, it works.
 6. Optical flow from the camera, to measure real movement.
+7. Front lighting, away from the lens and with a diffuser: objects in shadow, also in the robot's own, are hard to see.
+8. Start the arm from where it was last parked and move it slowly to the middle, instead of jumping there.
+9. Check with the camera that an object was really picked up: the spot on the floor is empty, or it can be seen in the gripper. Now the distance sensor decides for tall, hard things.
 
 ## Battery monitor plan
 

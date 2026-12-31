@@ -67,6 +67,12 @@ def push_seconds(left, travel, boost=1.0):
     return max(min(PUSH_TIME, seconds * boost), 0.06)
 
 
+def is_it(seen, before, after, seconds):
+    """Whether the ultrasonic sensor can be seeing the object after a push of this length. Distances in m from the sensor:
+    before the push, and the expected one after it. A push can go much further than the last ones did."""
+    return min(after - 0.06, before - 0.55 * seconds - 0.02) < seen < before + 0.02
+
+
 def in_beam(place, width=0.02, half_angle=6.0):
     """Whether the ultrasonic sensor should see something here: its beam is narrow."""
     return abs(place[1]) < (place[0] - FRONT) * math.tan(math.radians(half_angle)) + width / 2
@@ -189,7 +195,7 @@ class ApproachObject(FaceObject):
             self.halt()
         self.wait(1.0)
         angle = wrap(self.odom - yaw)
-        if abs(rate) >= 0.1:
+        if abs(rate) * share >= 0.08:  # a long push turns it at a lower rate
             self.push_turn = learned(self.push_turn, (angle - self.twist) / rate / share, 0.1, 0.6)
         self.twist = learned(self.twist, angle - rate * self.push_turn * share, -0.06, 0.06)
         self.get_logger().debug(f'push {seconds:.2f} s at {rate:+.2f} rad/s turned it {math.degrees(angle):+.1f}')
@@ -252,6 +258,8 @@ class ApproachObject(FaceObject):
             log.info("the ultrasonic sensor doesn't see it: going on by the camera, as for a "
                      + ('low' if self.is_low else 'tall') + ' thing')
         distance = self.low_distance if self.is_low else self.distance
+        if seen is not None:  # more exact than the camera, and the pushes are measured with it
+            place = (seen + FRONT, place[1])
         blind, moved, again_from_afar, boost = False, [], 2, 1.0
         behind = seen if seen is not None else self.range_now()  # what the sensor sees over a low thing
         for _ in range(self.pushes):
@@ -272,7 +280,7 @@ class ApproachObject(FaceObject):
             if rolled is not None:
                 place = turned((before_push[0] - rolled, before_push[1]), angle)
                 self.travelled(max(rolled, 0.0), seconds)
-            if seen is not None and place[0] - 0.06 < seen + FRONT and seen < ahead + 0.02:
+            if seen is not None and is_it(seen, ahead, place[0] - FRONT, seconds):
                 place = (seen + FRONT, place[1])
                 self.travelled(ahead - seen, seconds)
             elif seen is not None and seen + FRONT < place[0]:
@@ -295,8 +303,17 @@ class ApproachObject(FaceObject):
                     self.travelled(before - again[0] + FRONT, seconds)
                 place = (again[0] if seen is None else place[0], again[1])
             elif seen is None and (ahead > LAST_LOOK[0] + 0.04 if self.unseen else blind or ahead > LAST_LOOK[0]):
-                log.error('lost it: stopping here')
-                return None
+                if not again_from_afar:
+                    log.error('lost it: stopping here')
+                    return None
+                again_from_afar -= 1
+                log.info('lost it: backing up to look again')
+                place = self.look_at(self.back_off(0.12, place), patience=4.0, reach=0.2)
+                if place is None:
+                    log.error("it isn't there any more")
+                    return None
+                behind, moved, blind, boost = self.range_now(), [], False, 1.0
+                continue
             blind = again is None and seen is None
             log.info(f'{(place[0] - FRONT) * 100:.1f} cm left, {place[1] * 100:+.1f} cm to the left, by '
                      + ('the ultrasonic sensor' if seen is not None else ('the distance behind it' if rolled is not None else 'reckoning') if blind else 'the camera'))

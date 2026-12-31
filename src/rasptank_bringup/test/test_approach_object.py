@@ -58,3 +58,10 @@ def test_lines_up_again_before_the_last_pushes():
     assert ao.is_askew((ao.FRONT + 0.18, 0.039)) and ao.is_askew((ao.FRONT + 0.17, -0.03))
     assert not ao.is_askew((ao.FRONT + 0.18, 0.015))
     assert not ao.is_askew((ao.FRONT + 0.25, 0.06))  # the camera still helps from there
+
+
+def test_a_push_can_go_further_than_the_last_ones():
+    assert ao.is_it(0.225, 0.367, 0.307, 0.30)  # as on the real robot
+    assert ao.is_it(0.30, 0.367, 0.307, 0.30) and ao.is_it(0.37, 0.367, 0.307, 0.30)  # it can also stay where it is
+    assert not ao.is_it(0.12, 0.367, 0.307, 0.30)  # something nearer
+    assert not ao.is_it(0.45, 0.367, 0.307, 0.30)  # it looks past the object

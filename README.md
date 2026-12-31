@@ -173,7 +173,9 @@ ultrasonic sensor sees. Reversing and turning are not limited.
 
 ### Facing an object, driving up to it and picking it up
 
-**Only tested in the simulation so far.** All three need `find_objects:=true`, and they move the robot:
+All three need `find_objects:=true`, and they move the robot. On 2026-12-31 the real robot found a blue cardboard box
+(20 mm wide, 100 mm high) 65 cm ahead with `find_method:=narrow`, drove up to it on laminate and lifted it. Low objects
+and retries after a miss have only been tested in the simulation.
 
 ```bash
 ros2 run rasptank_bringup face_object.py        # swings the arm's base towards the nearest object, tracks stay still
@@ -182,17 +184,23 @@ ros2 run rasptank_bringup pick_up.py            # the same, then grips it and li
 ```
 
 - The arm's base reaches 55 degrees to each side.
+- When the software starts, the arm jumps to its middle position. When it stops, the servos keep holding, also an object
+  in the gripper. Don't leave the gripper closed on something for long: its servo keeps pushing.
+- Hard, flat objects work best. The ultrasonic sensor doesn't hear a sponge, and nothing hard to see should stand in the
+  way: the obstacle stop goes by the same sensor. The robot's own shadow makes things harder to see from close by.
 - Closer than 25 cm, the obstacle stop only allows short pushes with a rest after each, and only while a program keeps
   sending the distance it wants on `/drive/approach`. Half a second after the last message, 25 cm applies again.
 - `approach_object.py` stops if the ultrasonic sensor never sees the object. That includes things lower than about 5 cm,
   unless you add
   `--ros-args -p low:=true`.  Once the sensor has seen it, a narrow object may slip out of the beam sideways: then the camera takes over.
-- `pick_up.py` is for things up to 3 cm wide and 4 to 12 cm high. It refuses wider ones. In the simulation it lifted
-  sticks of 22 x 22 mm, 50 and 120 mm high.
+- `pick_up.py` is for things up to 3 cm wide and 4 to 12 cm high. It refuses wider ones. It closes 18 mm further than the
+  width that the camera sees, because the gripper has slack: change it with `--ros-args -p squeeze:=0.018`. On the robot, a box slipped out
+  with 8 mm and slid a little with 14 mm; 18 mm has not been tried there yet. In the simulation it lifted sticks of
+  22 x 22 mm, 50 and 120 mm high, with 14 mm: that gripper has no slack, and 18 mm often pushed the stick out.
 - Things that the ultrasonic sensor looks over are gripped 2 cm above the floor, with the gripper pointing down, 4 to
   7 cm in front of the tracks. The camera sees the floor only from about 16 cm on. The last pushes go by how much
   nearer the sensor sees whatever is behind the object, or by reckoning if it sees nothing there.
-  If it doesn't point at the object before these pushes, it reverses 10 to 15 cm and lines up again, twice at most.
+  If it doesn't point at the object before these pushes, or loses an object that the sensor saw, it reverses 10 to 15 cm and lines up again, twice at most.
   **Afterwards it reverses about 10 cm** to look whether the object is gone, and tries once more if not. If it knocked
   the object over or dropped it, the camera may not see it any more, and then it wrongly reports that it lifted it.
 - Things that the sensor sees are gripped at 5 cm or higher, so that the back of the gripper stays clear of them. If the

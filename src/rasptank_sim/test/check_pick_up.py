@@ -51,7 +51,8 @@ def seen_from(n, at, width):
 
 def main():
     rclpy.init()
-    extra = [q for a in sys.argv[1:] if ':=' in a for q in ('-p', a)]  # parameters for the program
+    # Parameters for the program. This gripper has no slack: closing as far as on the robot pushes the stick out.
+    extra = [q for a in ['squeeze:=0.014'] + sys.argv[1:] if ':=' in a for q in ('-p', a)]
     n = Checker()
     until = time.monotonic() + 40
     while '/odometry/filtered' not in n.last or '/imu/gyro_bias' not in n.last or not n.cmd.get_subscription_count():

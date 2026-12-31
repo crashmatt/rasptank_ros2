@@ -197,9 +197,12 @@
 <li>Track test: which motor is on which side, and which way it turns. Then friction calibration.</li>
 <li>Battery monitor with an INA228, see <a href="#battery-monitor-plan">below</a>.</li>
 <li>Line sensor.</li>
-<li>Trying <code>face_object.py</code>, <code>approach_object.py</code> and <code>pick_up.py</code> on the robot: only tested in the simulation so far. The pushes were measured on a wooden floor on 2026-12-28: 2 to 4 cm each instead of 7, and they need four times stronger steering than in the simulation. <code>approach_object.py</code> learns both as it goes.</li>
+<li>Picking up on the robot: it lifted a 100 mm high cardboard box on 2026-12-31, after five failed attempts. Still to try: low objects, soft ones such as a sponge, a second try after a miss, and other floors. A push moved it between 0 and 12 cm.</li>
 <li>Trying the floor search of <code>find_objects</code> while driving, and on other floors. Standing still on wood and a rug, it works.</li>
 <li>Optical flow from the camera, to measure real movement.</li>
+<li>Front lighting, away from the lens and with a diffuser: objects in shadow, also in the robot's own, are hard to see.</li>
+<li>Start the arm from where it was last parked and move it slowly to the middle, instead of jumping there.</li>
+<li>Check with the camera that an object was really picked up: the spot on the floor is empty, or it can be seen in the gripper. Now the distance sensor decides for tall, hard things.</li>
 </ol>
 <h2 id="battery-monitor-plan">Battery monitor plan</h2>
 <p>Not built yet. The limits are starting values for the 2S LiPo pack, to be checked on the bench supply.</p>

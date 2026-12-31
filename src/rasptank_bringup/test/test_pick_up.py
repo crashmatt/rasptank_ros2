@@ -16,7 +16,7 @@ def test_the_gripper_matches_what_was_measured():
 
 def test_closing_squeezes_by_the_same_amount():
     for width in (0.015, 0.022, 0.030):
-        assert pu.gap(pu.close_for(width)) == pytest.approx(width - 0.008, abs=0.001)
+        assert pu.gap(pu.close_for(width)) == pytest.approx(max(width - 0.018, 0.0), abs=0.001)
 
 
 def test_reach_is_the_reverse_of_hand():

@@ -9,8 +9,9 @@ sees the floor, and lowers the open gripper just in front of the object. It move
 and lifts. Low things are gripped 2 cm above the floor, with the gripper pointing down. Things that the ultrasonic
 sensor sees are gripped at 5 cm or higher, so that the back of the gripper stays clear of them.
 Then it checks that the object is gone from the floor: with the ultrasonic sensor, or for a low one with the camera,
-AFTER REVERSING ABOUT 10 CM. If it missed, it tries again. Nothing measures the force: it closes 8 mm further than the
-object's width. Ctrl+C stops it where it is.
+AFTER REVERSING ABOUT 10 CM. If it missed, it tries again. Nothing measures the force: it closes 18 mm further than the
+object's width (squeeze:=0.018), as the gripper has slack: with 8 mm, a cardboard box slipped out, and with
+14 mm it slid a little. Ctrl+C stops it where it is.
 """
 import math
 import sys
@@ -40,7 +41,7 @@ def gap(gripper):
     return max(2 * (CRANK_Y + CRANK * math.cos(math.radians(CRANK_ANGLE - gripper)) - PAD), 0.0)
 
 
-def close_for(width, squeeze=0.008):
+def close_for(width, squeeze=0.018):
     """The gripper's angle for holding something of this width."""
     wanted = max(width - squeeze, 0.0)
     return next((g for g in range(SHUT, OPEN) if gap(g) >= wanted and gap(g) > 0), OPEN)
@@ -96,6 +97,7 @@ class PickUp(ApproachObject):
         super().__init__('pick_up', low=True)
         self.attempts = self.declare_parameter('attempts', 2).value
         self.widest = self.declare_parameter('widest', 0.032).value  # m
+        self.squeeze = self.declare_parameter('squeeze', 0.018).value  # m, how much further to close than its width
         self.gripper = self.create_publisher(JointTrajectory, '/gripper_controller/joint_trajectory', 1)
 
     def arm_to(self, shoulder, wrist, seconds):
@@ -143,14 +145,14 @@ class PickUp(ApproachObject):
         for pose in down[1:] + forward:
             self.arm_to(*pose, 0.3)
         log.info('gripping')
-        self.grip(close_for(self.width), 1.5)
+        self.grip(close_for(self.width, self.squeeze), 1.5)
         self.arm_to(forward[-1][0] + 25, forward[-1][1], 2.0)
         self.carry_up()
         if self.unseen:
             there = self.look_at(self.back_off(0.08, place), patience=4.0) is not None
         else:
             seen = self.range_now()
-            there = seen is not None and seen < place[0] - FRONT + 0.08
+            there = seen is not None and seen < place[0] - FRONT + 0.15  # it may have been pushed ahead
         if there:
             return None
         log.info('lifted it')
