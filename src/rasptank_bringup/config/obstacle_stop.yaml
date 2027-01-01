@@ -10,8 +10,9 @@ obstacle_stop:
     readings: 3           # the nearest of this many counts
     # Only while a program such as approach_object.py asks to come closer:
     min_approach: 0.05    # m, never closer than this
+    approach_stop: 0.18   # m left after driving up to an object without a break. From there on only short pushes
     push_time: 0.30       # s, the longest push. It is shorter when less room is left
     push_travel: 0.45     # m moved for each second of a push in the simulation. On a wooden floor at most 0.3
-    push_rest: 0.8        # s of standing still before each push
+    push_rest: 0.6        # s of standing still before each push. approach_object.py waits for that too
     range_timeout: 0.5    # s without readings before it stops
     command_timeout: 0.5  # s, as cmd_vel_timeout in controllers.yaml

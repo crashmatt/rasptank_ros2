@@ -70,11 +70,18 @@ def main():
     if '--turned' in sys.argv:  # start from another direction: about 20 degrees to the right
         turn_right(n)
     run = subprocess.Popen(['ros2', 'run', 'rasptank_bringup', 'pick_up.py', '--ros-args', '-p', 'use_sim_time:=true',
-                            *extra], stderr=subprocess.PIPE, text=True)
+                            '--log-level', 'pick_up:=debug', *extra], stderr=subprocess.PIPE, text=True)
     move, said = '--moved' in sys.argv, ''
+    stands = stick_place()
     for line in run.stderr:
+        if 'rcl' in line.split(']: ')[0]:
+            continue
         said += line
         print('      ' + line.split(']: ')[-1], end='', flush=True)
+        if 'cm to the left, by' in line:  # how well does it know where the stick is?
+            n.run(0.1)
+            ahead, left = seen_from(n, stands, 0.045 if wide else 0.022)
+            print(f'        really {ahead * 100:.1f}, {left * 100:+.1f}', flush=True)
         if 'lowering the gripper' in line:
             ahead, left = seen_from(n, stick_place(), 0.045 if wide else 0.022)
             print(f'      really {ahead * 100:.1f} cm in front, {left * 100:+.1f} cm to the left', flush=True)

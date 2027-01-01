@@ -21,6 +21,7 @@ struct ObstacleLimits
   double speed_ratio = 1.2;     // real speed / commanded speed, until it has been measured
   double max_speed_ratio = 1.8;
   double min_approach = 0.05;   // m, the least distance that approach() can ask for
+  double approach_stop = 0.18;  // m, while approaching: closer than this only in pushes
   double push_time = 0.15;      // s, the longest push while approaching
   double push_travel = 0.45;    // m that the robot moves for each second of a push, rolling out included
   double push_rest = 0.8;       // s without driving forwards before each push, to roll out and measure again
@@ -45,7 +46,7 @@ public:
     learn_ratio(t, distance);
   }
 
-  // Allow short pushes up to this distance, closer than stop_distance, for the next half second.
+  // For the next half second, allow driving up to approach_stop, and short pushes from there to this distance.
   void approach(double t, double distance)
   {
     if (std::isfinite(distance)) {
@@ -110,7 +111,10 @@ private:
     if (!fresh(t)) {
       return 0.0;
     }
-    const double room = nearest() - limits_.stop_distance;
+    // While approaching it may drive on a little further, still braking in time.
+    const double stop = t > approach_until_ ? limits_.stop_distance :
+      std::min(std::max(approach_, limits_.approach_stop), limits_.stop_distance);
+    const double room = nearest() - stop;
     if (allowed(room) < limits_.min_speed) {
       blocked_ = true;
     } else if (allowed(room - limits_.release) >= limits_.min_speed) {

@@ -3,7 +3,7 @@
 //   cmd_vel -> this node -> cmd_vel_out
 //
 // A program that picks things up may come closer: while it keeps sending a shorter distance on
-// drive/approach, short pushes are allowed up to there.
+// drive/approach, it may drive up to approach_stop, and short pushes are allowed from there on.
 //
 // Only driving forwards is limited; reversing and turning pass through. Without recent readings the
 // robot doesn't drive forwards. Commands keep their time stamp, so the drive controller's timeout
@@ -40,6 +40,7 @@ public:
     }
     l.speed_ratio = declare_parameter("speed_ratio", l.speed_ratio);
     l.min_approach = declare_parameter("min_approach", l.min_approach);
+    l.approach_stop = declare_parameter("approach_stop", l.approach_stop);
     l.push_time = declare_parameter("push_time", l.push_time);
     l.push_travel = declare_parameter("push_travel", l.push_travel);
     if (!(l.push_travel > 0.0)) {

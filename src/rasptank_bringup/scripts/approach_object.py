@@ -4,8 +4,9 @@
     ros2 run rasptank_bringup approach_object.py                              # the nearest object
     ros2 run rasptank_bringup approach_object.py --ros-args -p what:=green
 
-It raises the arm, roughly faces the object, and drives towards it in stages. It steers as it goes and looks again after
-each stage, until the obstacle stop holds it. From there it goes on in short pushes by the ultrasonic sensor, which
+It raises the arm, roughly faces the object, and drives up to it. If the ultrasonic sensor sees it too, it drives in one
+go until the obstacle stop holds it about 20 cm before it. Otherwise it goes in stages and looks again after each.
+It steers as it goes. From there it goes on in short pushes by the ultrasonic sensor, which
 obstacle_stop only allows while this program asks for them. The sensor has to confirm the object once. After that a
 narrow one may slip out of its beam sideways, and the pushes go on by the camera. It gives up if the sensor sees
 something other than the object, or never sees it, such as things lower than about 5 cm. With low:=true it goes up to
@@ -18,9 +19,9 @@ import time
 
 import rclpy
 from rclpy.duration import Duration
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import Range
-from std_msgs.msg import Float32
+from std_msgs.msg import Bool, Float32
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from face_object import FaceObject, pan_to, same_place, turned, wrap
@@ -31,6 +32,7 @@ LENS_X, LENS_Z = 0.072, 0.185
 LAST_LOOK = 0.165, 0.31
 START_TILT = math.radians(-15)  # sees the floor from 25 cm in front up to the horizon
 LOWEST_TILT = -26  # degrees. The camera's end of travel is at about -28
+REST = 0.62  # s of standing still between pushes, a little more than push_rest in obstacle_stop.yaml
 PUSH_TIME = 0.30  # s, the longest. The same as in obstacle_stop.yaml
 TURN_TIME = 0.15  # s, the push for which PUSH_TURN was measured
 # What a push does: at first as in the simulation, then learned from each push. The real robot on a wooden floor
@@ -75,6 +77,13 @@ def is_it(seen, before, after, seconds):
     return min(after - 0.06, before - 0.55 * seconds - 0.02) < seen < before + 0.02
 
 
+def is_still(turns, ranges, turn=math.radians(0.25), move=0.008):
+    """Whether the robot stands still, from its last headings and distances. Without distances it can't tell."""
+    if len(turns) < 5 or len(ranges) < 3 or not all(map(math.isfinite, ranges[-3:])):
+        return False
+    return max(abs(wrap(a - turns[-1])) for a in turns) < turn and max(ranges[-3:]) - min(ranges[-3:]) < move
+
+
 def in_beam(place, width=0.02, half_angle=6.0):
     """Whether the ultrasonic sensor should see something here: its beam is narrow."""
     return abs(place[1]) < (place[0] - FRONT) * math.tan(math.radians(half_angle)) + width / 2
@@ -110,22 +119,30 @@ class ApproachObject(FaceObject):
         self.drive_speed = param('drive_speed', 0.25)  # m/s
         self.agree = param('agree', 0.08)              # m between what the camera and the ultrasonic sensor say
         self.pushes = param('pushes', 40)
-        self.x, self.ranges = None, []
+        self.x, self.ranges, self.turns = None, [], []
+        self.halted_at = self.settled_at = 0.0
         self.width = self.height = None  # m, from the last look
         self.colour = None
         self.twist = 0.0  # radians that a push turns it by itself
         self.push_travel, self.push_turn = PUSH_TRAVEL, PUSH_TURN
         self.travels = [PUSH_TRAVEL]
         self.create_subscription(Range, '/ultrasonic/range', self.on_range, qos_profile_sensor_data)
+        self.held = False  # by obstacle_stop
+        self.create_subscription(Bool, '/drive/obstacle', self.on_held,
+                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.ask = self.create_publisher(Float32, '/drive/approach', 1)
         self.tilt = self.create_publisher(JointTrajectory, '/camera_tilt_controller/joint_trajectory', 1)
 
     def on_range(self, m):
         self.ranges = self.ranges[-4:] + [m.range]
 
+    def on_held(self, m):
+        self.held = m.data
+
     def on_odom(self, m):
         super().on_odom(m)
         self.x = (m.pose.pose.position.x, m.pose.pose.position.y)
+        self.turns = self.turns[-9:] + [self.odom]  # of the last 0.2 s
 
     def send_forward(self, speed, rate=0.0):
         m = self.message()
@@ -147,10 +164,20 @@ class ApproachObject(FaceObject):
         for _ in range(5):
             self.send(0.0)
             time.sleep(0.01)
+        self.halted_at = time.monotonic()
+
+    def settle(self, longest=1.0):
+        """Wait until the robot has rolled out, as far as the gyro and the ultrasonic sensor can tell."""
+        self.wait(0.3)
+        self.ranges, self.turns = [], []
+        while time.monotonic() < self.halted_at + longest and not is_still(self.turns, self.ranges):
+            rclpy.spin_once(self, timeout_sec=0.02)
+        self.settled_at = time.monotonic()
 
     def range_now(self):
-        """The middle of 5 readings taken from now on, or None."""
-        self.ranges = []
+        """The middle of 5 readings, or None. After settle() some of them are already there."""
+        if time.monotonic() - self.settled_at > 0.05:
+            self.ranges = []
         until = time.monotonic() + 2
         while len(self.ranges) < 5 and time.monotonic() < until:
             rclpy.spin_once(self, timeout_sec=0.05)
@@ -164,8 +191,12 @@ class ApproachObject(FaceObject):
         self.wait(seconds + 0.3)
 
     def look_at(self, place, patience=8.0, reach=0.15):
-        self.move(self.tilt, {'camera_tilt_joint': tilt_for(place)}, 0.6)
+        self.aim_camera(tilt_for(place), 0.6)
         return self.look(place, patience, reach)
+
+    def aim_camera(self, tilt, seconds):
+        if abs(self.joints.get('camera_tilt_joint', math.inf) - tilt) > math.radians(1):
+            self.move(self.tilt, {'camera_tilt_joint': tilt}, seconds)
 
     def drive(self, metres, place):
         """Drive towards a place by the odometry, which can be a third short, or until the obstacle stop holds it.
@@ -186,13 +217,45 @@ class ApproachObject(FaceObject):
                     break
         finally:
             self.halt()
-        self.wait(1.0)
+        self.settle()
         gone, angle = 1.2 * math.dist(self.x, at), wrap(self.odom - yaw)
         return turned((place[0] - gone * math.cos(angle / 2), place[1] - gone * math.sin(angle / 2)), angle)
+
+    def drive_close(self, place, seen):
+        """Drive up to what the ultrasonic sensor confirmed, until obstacle_stop holds the robot about 20 cm before it.
+        Stops if the sensor loses it. seen: the distance now. Returns where the place should be seen afterwards."""
+        begin, at, yaw = time.monotonic(), self.x, self.odom
+        aim = yaw + math.atan2(place[1], place[0])
+        moved_at, last, lost = begin, at, False
+        self.held = False  # what it said before this drive doesn't count
+        try:
+            while time.monotonic() < begin + 2 + 2 * seen / self.drive_speed:
+                self.ask.publish(Float32(data=float(self.distance)))
+                self.send_forward(self.drive_speed, max(min(2.5 * wrap(aim - self.odom), 0.6), -0.6))
+                self.wait(0.04)
+                now, gone = time.monotonic(), math.dist(self.x, at)
+                lost = self.ranges and min(self.ranges[-3:]) > seen - 0.7 * gone + 0.1
+                if now - self.odom_at > 0.5 or gone >= seen or lost or self.held:
+                    break
+                if math.dist(self.x, last) > 0.005:
+                    moved_at, last = now, self.x
+                if now - moved_at > 0.5:
+                    break
+        finally:
+            self.halt()
+        self.settle()
+        gone, angle = 1.2 * math.dist(self.x, at), wrap(self.odom - yaw)
+        left = self.range_now()
+        self.get_logger().debug(f'drove {gone * 100:.0f} cm, heading {math.degrees(wrap(self.odom - aim)):+.1f} off, '
+                                f'sensor {seen:.2f} to {left}' + (', lost it' if lost else ''))
+        if left is not None and left < seen - 0.5 * gone:  # more exact than the odometry
+            gone = seen - left
+        return turned((seen + FRONT - gone * math.cos(angle / 2), place[1] - gone * math.sin(angle / 2)), angle)
 
     def push(self, seconds, aim):
         """One push, at most this long, turning a little towards aim (radians to the left) and against the twist
         that the last pushes had by themselves. Returns how far it turned the robot."""
+        self.wait(self.halted_at + REST - time.monotonic())  # or obstacle_stop would cut the push short
         begin, yaw = time.monotonic(), self.odom
         share = seconds / TURN_TIME  # a longer push also turns further
         rate = push_rate(aim, self.twist, self.push_turn * share)
@@ -203,7 +266,7 @@ class ApproachObject(FaceObject):
                 self.wait(0.02)
         finally:
             self.halt()
-        self.wait(1.0)
+        self.settle()
         angle = wrap(self.odom - yaw)
         if abs(rate) * share >= 0.08:  # a long push turns it at a lower rate
             self.push_turn = learned(self.push_turn, (angle - self.twist) / rate / share, 0.1, 0.6)
@@ -220,17 +283,24 @@ class ApproachObject(FaceObject):
                 self.wait(0.04)
         finally:
             self.halt()
-        self.wait(1.0)
+        self.settle()
         return turned((place[0] + 1.2 * math.dist(self.x, at), place[1]), wrap(self.odom - yaw))
 
     def prepare(self):
         """Raise the arm out of the way, slowly, and look at the floor straight ahead."""
-        self.get_logger().info('raising the arm')
+        self.get_logger().info('raising the arm, unless it is up already')
         up = {'shoulder_lift_joint': math.radians(29), 'wrist_flex_joint': math.radians(30)}
         way = max(abs(angle - self.joints.get(j, 0.0)) for j, angle in up.items())
-        self.move(self.arm, up, max(way / 0.7, 0.5))
-        self.move(self.tilt, {'camera_tilt_joint': START_TILT}, 1.0)
+        if way > math.radians(1):
+            self.move(self.arm, up, max(way / 0.7, 0.5))
+        self.aim_camera(START_TILT, 1.0)
         return abs(self.pan) < 0.02 or self.swing(0.0)
+
+    def in_view(self, place):
+        """Whether the tracks point well enough at it to drive on, with the arm and the camera where they are. The arm only
+        has to point at it at the end."""
+        return (abs(math.atan2(place[1], place[0])) <= self.tolerance
+                and abs(pan_to(place) - self.pan) <= math.radians(12))
 
     def drive_up(self):
         """Returns the object's place in front of the robot at the end, or None if it didn't get there."""
@@ -243,9 +313,10 @@ class ApproachObject(FaceObject):
             if self.low and math.hypot(*place) - FRONT < 0.42:
                 # Turning during the last pushes would change the distance behind it, which measures them.
                 self.tolerance = min(self.tolerance, math.radians(10))
-            place = self.face(place)
-            if place is None:
-                return None
+            if not self.in_view(place):
+                place = self.face(place)
+                if place is None:
+                    return None
             ahead, seen = place[0] - FRONT, self.range_now()
             log.info(f'{ahead * 100:.0f} cm in front by the camera, '
                      + ('nothing' if seen is None else f'{seen * 100:.0f} cm') + ' by the ultrasonic sensor')
@@ -257,10 +328,10 @@ class ApproachObject(FaceObject):
             else:
                 seen = None
             self.measure(place)
-            if ahead < 0.42:  # from here on obstacle_stop would hold it
+            if ahead < (0.36 if seen is not None else 0.42):  # from here on obstacle_stop would hold it
                 break
-            # The tracks can roll a third further or shorter than the odometry says.
-            place = self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place)
+            # Without the sensor only in stages: the tracks can roll a third further or shorter than the odometry says.
+            place = self.drive_close(place, seen) if seen is not None else self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place)
             place = self.look_at(place, reach=0.25)
             if place is None:
                 log.error('lost it')

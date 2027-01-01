@@ -141,3 +141,25 @@ TEST(ObstacleLimiter, ApproachingInShortPushes)
   EXPECT_EQ(pushes(0.0, 9, 0.05).first, 0.0);  // never closer than min_approach
   EXPECT_EQ(pushes(0.1, 9, -INF).first, 0.0);  // too close to measure
 }
+
+TEST(ObstacleLimiter, ApproachingDrivesOnALittleFurther)
+{
+  // Driving at an obstacle with a simple model of the tracks: where does it stop?
+  const auto left_over = [](bool approaching) {
+      ObstacleLimiter o;
+      double distance = 1.0, speed = 0.0;
+      bool blocked = false;
+      for (double t = 0.0; t < 8.0; t += 0.01) {
+        if (std::fmod(t + 1e-6, 0.1) < 0.01) {o.reading(t, distance);}
+        if (approaching && !blocked) {o.approach(t, 0.09);}
+        const double out = o.limit(t, 0.25);
+        blocked = blocked || o.blocked();
+        speed = out > 0.0 ? 1.2 * out : std::max(speed - 0.4 * 0.01, 0.0);
+        distance -= speed * 0.01;
+      }
+      return distance;
+    };
+  EXPECT_GT(left_over(false), 0.25);
+  EXPECT_GT(left_over(true), 0.10);
+  EXPECT_LT(left_over(true), left_over(false) - 0.04);
+}

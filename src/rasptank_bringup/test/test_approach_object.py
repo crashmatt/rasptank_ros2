@@ -83,3 +83,18 @@ def test_the_width_from_afar_counts_until_there_is_a_nearer_one():
     assert o.width == 0.021
     ao.ApproachObject.measure(o, (0.2, 0.1))  # not seen there
     assert o.width == 0.021
+
+
+def test_still_when_heading_and_distance_stay():
+    assert ao.is_still([0.1] * 6, [0.9, 0.300, 0.303, 0.301])
+    assert not ao.is_still([0.1, 0.11, 0.12, 0.13, 0.14], [0.3] * 3)  # turning
+    assert not ao.is_still([0.1] * 6, [0.33, 0.32, 0.31])  # rolling
+    assert not ao.is_still([0.1] * 6, [0.3, 0.3])  # too early
+    assert not ao.is_still([0.1] * 6, [math.inf] * 3)  # can't tell
+
+
+def test_rests_as_long_as_the_obstacle_stop_wants():
+    import yaml
+    config = yaml.safe_load((Path(__file__).parents[1] / 'config' / 'obstacle_stop.yaml').read_text())
+    assert ao.REST > config['obstacle_stop']['ros__parameters']['push_rest']
+    assert ao.PUSH_TIME <= config['obstacle_stop']['ros__parameters']['push_time']

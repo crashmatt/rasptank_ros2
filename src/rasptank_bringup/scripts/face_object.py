@@ -105,7 +105,9 @@ class FaceObject(Node):
         self.heights = {**dict(list(self.heights.items())[-50:]), **tall}
         real = {(o.pose.position.x, o.pose.position.y): o.color for o in m.markers if o.color.a > 0.99}
         self.colours = {**dict(list(self.colours.items())[-50:]), **real}
-        self.seen.append(list(mine))
+        # Its time in s. An empty list has none, but it can't show anything that isn't there any more either.
+        taken = m.markers[0].header.stamp if m.markers else None
+        self.seen.append((taken.sec + taken.nanosec * 1e-9 if taken else math.inf, list(mine)))
 
     def on_joints(self, m):
         self.joints.update(zip(m.name, m.position))
@@ -134,13 +136,15 @@ class FaceObject(Node):
 
     def look(self, expected=None, patience=8.0, reach=0.12):
         """The expected object in a picture taken after now, or the nearest one that is in 4 of 5 pictures."""
-        self.wait(1.0)  # results from before the stop are still on their way
+        begin = self.get_clock().now().nanoseconds * 1e-9
         self.seen.clear()
         until, pictures = time.monotonic() + patience, []
         while time.monotonic() < until:
             rclpy.spin_once(self, timeout_sec=0.05)
             while self.seen:
-                places = self.seen.pop(0)
+                taken, places = self.seen.pop(0)
+                if taken < begin:  # from before the stop
+                    continue
                 pictures = pictures[-4:] + [places]
                 got = same_place(expected, places, reach) if expected else lasting(pictures, self.within, 4)
                 if got:

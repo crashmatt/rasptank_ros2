@@ -199,9 +199,11 @@
 <li>Line sensor.</li>
 <li>Picking up on the robot: it lifted a 100 mm high cardboard box on 2026-12-31, after five failed attempts. Still to try: low objects, soft ones such as a sponge, a second try after a miss, and other floors. A push moved it between 0 and 12 cm.</li>
 <li>Trying the floor search of <code>find_objects</code> while driving, and on other floors. Standing still on wood and a rug, it works.</li>
-<li>Optical flow from the camera, to measure real movement.</li>
+<li>Optical flow from the camera, to follow the object while driving and to measure real movement. Encoders on the tracks
+   would also allow driving slowly.</li>
 <li>Front lighting, away from the lens and with a diffuser: objects in shadow, also in the robot's own, are hard to see.</li>
-<li>Trying on the robot that the arm starts where it was left. Tested without hardware.</li>
+<li>Trying the faster approach on the robot: one drive to about 20 cm, and waiting only until it stands still. In the
+   simulation it takes 15 to 21 s instead of 28 s.</li>
 <li>Trying the camera's check after a pick-up on the robot (is anything of the object's colour left on the floor?). It works in the simulation. Seeing the object in the gripper would be surer still.</li>
 </ol>
 <h2 id="battery-monitor-plan">Battery monitor plan</h2>
