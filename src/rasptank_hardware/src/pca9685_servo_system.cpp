@@ -84,6 +84,9 @@ CallbackReturn Pca9685ServoSystem::on_init(
       }
       s.reset_rad =
         clamp_servo_angle_deg(c, param_double(p, "reset_deg", 0.0)) * DEG_TO_RAD;
+      if (p.count("limp_start_deg")) {
+        s.limp_start_deg = clamp_servo_angle_deg(c, param_double(p, "limp_start_deg", 0.0));
+      }
       s.command = s.position = s.reset_rad;
       servos_.push_back(s);
     }
@@ -231,19 +234,26 @@ void Pca9685ServoSystem::find_last_positions()
   for (auto & s : servos_) {
     const auto & c = s.calibration;
     double us = mock_ || !pca_.is_open() ? 0.0 : pca_.pulse_width_us(s.channel);
+    const bool limp = us <= 0.0;
     const char * from = "still holding";
-    if (us <= 0.0 && saved_.count(s.channel)) {
+    if (limp && saved_.count(s.channel)) {
       us = saved_.at(s.channel);
       from = "as saved";
     }
     const bool known = us >= c.min_us - 5.0 && us <= c.max_us + 5.0;
     s.start_us = known ? us : -1.0;
-    const double deg = known ?
+    double deg = known ?
       clamp_servo_angle_deg(c, pulse_us_to_servo_angle_deg(c, us)) : s.reset_rad * RAD_TO_DEG;
+    if (!known) {
+      from = "its reset angle";
+    }
+    if (limp && s.limp_start_deg) {
+      deg = *s.limp_start_deg;
+      from = "its angle for a limp start";
+    }
     s.command = s.position = deg * DEG_TO_RAD;
     s.applied_us = -1.0;
-    RCLCPP_INFO(
-      get_logger(), "%s starts at %.1f deg, %s", s.joint.c_str(), deg, known ? from : "its reset angle");
+    RCLCPP_INFO(get_logger(), "%s starts at %.1f deg, %s", s.joint.c_str(), deg, from);
   }
 }
 

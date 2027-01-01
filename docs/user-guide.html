@@ -130,7 +130,8 @@ Pi's own 5 V supply. It does not protect the battery.</p>
 source /opt/ros/jazzy/setup.bash &amp;&amp; source install/setup.bash
 ros2 launch rasptank_bringup bringup.launch.py rviz:=false
 </code></pre>
-<p>The servos switch on one by one where the arm was left, and the lights turn green. If you moved the arm by hand, it
+<p>The servos switch on one by one where the arm was left, and the lights turn green. After a power-off the gripper opens
+fully, so <strong>anything still in it drops</strong>. If you moved the arm by hand, it
 jumps back to where it was: see <a href="servos.html#starting-and-stopping">Starting and stopping</a>. <strong>Leave the robot still for 20 seconds</strong>,
 so it can calibrate its motion sensor.</p>
 <p>Leave this terminal open. Ctrl+C in it stops the robot software.</p>

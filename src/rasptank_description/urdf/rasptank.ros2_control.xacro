@@ -7,7 +7,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:macro name="servo_joint" params="name channel min_limit max_limit reset:=0 direction:=1
-                                           min_us:=800 max_us:=2200 range_deg:=126 offset:=0">
+                                           min_us:=800 max_us:=2200 range_deg:=126 offset:=0 limp_start:=''">
     <joint name="${name}">
       <command_interface name="position">
         <param name="min">${min_limit*pi/180}</param>
@@ -25,6 +25,9 @@
       <param name="min_limit_deg">${min_limit}</param>
       <param name="max_limit_deg">${max_limit}</param>
       <param name="reset_deg">${reset}</param>
+      <xacro:if value="${limp_start != ''}">
+        <param name="limp_start_deg">${limp_start}</param>
+      </xacro:if>
     </joint>
   </xacro:macro>
 
@@ -79,7 +82,9 @@
          The shoulder servo's centre is at -31 deg, the upper arm 19 deg above level (refitted 2026-12-29). Limits come from rasptank.urdf.xacro. -->
     <xacro:servo_joint name="camera_tilt_joint" channel="4" min_limit="${camera_min}" max_limit="${camera_max}"
                        range_deg="121" offset="-167"/>
-    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="${-gripper_limit}" max_limit="${gripper_limit}"/>
+    <!-- A limp gripper starts fully open: dropping something is better than squashing it. -->
+    <xacro:servo_joint name="gripper_joint" channel="3" min_limit="${-gripper_limit}" max_limit="${gripper_limit}"
+                       limp_start="${gripper_limit}"/>
     <xacro:servo_joint name="wrist_flex_joint" channel="2" min_limit="${wrist_min}" max_limit="${wrist_max}"
                        direction="-1" range_deg="106"/>
     <xacro:servo_joint name="shoulder_pan_joint" channel="0" min_limit="${-pan_limit}" max_limit="${pan_limit}"
@@ -144,7 +149,7 @@
         <param name="pwm_frequency">50</param>
         <!-- Seconds between servo starts, so their inrush currents don't add up. -->
         <param name="start_interval">0.5</param>
-        <!-- Where the servos were last, to start from there. Delete it to start at the reset angles. -->
+        <!-- Where the servos were last, to start from there. Delete it to start at the reset angles. A limp gripper always opens. -->
         <param name="state_file">~/.ros/rasptank_servos.txt</param>
         <!-- false: servos keep holding when the stack stops, so the arm doesn't drop. -->
         <param name="release_on_shutdown">false</param>

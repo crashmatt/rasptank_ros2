@@ -86,7 +86,7 @@ python3 tools/pose_arm.py shoulder=20    # one joint slowly to 20°, the others 
 tools/release_servos.sh                  # let go: support the arm first
 ```
 
-Servos that were limp switch on where they were last, or jump to 0° if that isn't known. Lay a phone with a level app along the link, and subtract the tilt of the
+Servos that were limp switch on where they were last, or jump to 0° if that isn't known. A limp gripper opens fully. Lay a phone with a level app along the link, and subtract the tilt of the
 robot's body. Compare several positions, not just one. `tools/pose_arm.py` has its own copy of the calibration at the
 top, so change both.
 
@@ -97,6 +97,8 @@ top, so change both.
 - **Where it was last:** if a servo still holds, the driver asks the servo board. Otherwise it reads
   `~/.ros/rasptank_servos.txt`, where it saves the pulses at most once a second while the servos move. The limp arm
   stays where it is, so this is also right after a power cut.
+- **A limp gripper starts fully open** (45°), wherever it was: dropping something is better than squashing it. If it
+  still holds when the software restarts, it keeps its grip. The setting is `limp_start` in `rasptank.ros2_control.xacro`.
 - **If you moved the arm by hand, it jumps back.** To start at 0° instead, delete that file. The servos also start at 0°
   if the file is missing. Keep clear of the arm in both cases.
 - **Parking:** leave the arm up with `python3 tools/pose_arm.py park`. There it is out of the way of the camera and the

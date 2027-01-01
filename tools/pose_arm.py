@@ -8,6 +8,7 @@
   python3 tools/pose_arm.py --dry wrist=10  only show the pulses
 
 Limp servos start where they were last, as saved in ~/.ros/rasptank_servos.txt, or else jump to 0 deg.
+A limp gripper always opens fully first: dropping something is better than squashing it.
 Angles and pulses are as in rasptank.ros2_control.xacro. Not while the robot software is running.
 Let go of the arm with tools/release_servos.sh.
 """
@@ -26,6 +27,7 @@ JOINTS = {'camera': (4, -27, 48, 1, 121, -167), 'gripper': (3, -45, 45, 1, 126, 
 PRESCALE = 121  # 50 Hz
 SPEED = 20.0  # deg/s
 PARK = {'wrist': 30.0, 'shoulder': 29.0, 'pan': 0.0, 'camera': 0.0}
+LIMP_START = {'gripper': 45.0}  # where these start if they are limp
 MEMORY = os.path.expanduser('~/.ros/rasptank_servos.txt')  # channel and pulse in us, also used by the servo driver
 
 
@@ -120,11 +122,11 @@ def main():
     else:
         os.write(bus, bytes([0x00, 0x20]))
 
-    # Limp servos start where they were last, one by one. Without that they jump to 0 deg.
+    # Limp servos start where they were last, one by one. Without that they jump to 0 deg. The gripper opens.
     now, last = {j: current(j) for j in JOINTS}, remembered()
     for j in JOINTS:
         if now[j] is None and (j in goal or not only):
-            now[j] = last.get(j, 0.0)
+            now[j] = LIMP_START.get(j, last.get(j, 0.0))
             put(j, now[j])
             time.sleep(0.7)
             if low_voltage():

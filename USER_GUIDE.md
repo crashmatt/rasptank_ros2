@@ -77,7 +77,8 @@ source /opt/ros/jazzy/setup.bash && source install/setup.bash
 ros2 launch rasptank_bringup bringup.launch.py rviz:=false
 ```
 
-The servos switch on one by one where the arm was left, and the lights turn green. If you moved the arm by hand, it
+The servos switch on one by one where the arm was left, and the lights turn green. After a power-off the gripper opens
+fully, so **anything still in it drops**. If you moved the arm by hand, it
 jumps back to where it was: see [Starting and stopping](docs/servos.md#starting-and-stopping). **Leave the robot still for 20 seconds**,
 so it can calibrate its motion sensor.
 

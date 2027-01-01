@@ -4,10 +4,12 @@
 // hobby servos give no feedback). After activation the servos are switched on one by one, in the
 // order the joints are listed, "start_interval" seconds apart. Each starts where it was last: where it
 // still holds, or else as saved in "state_file", as the arm stays put without power. Without either
-// it jumps to its reset angle.
+// it jumps to its reset angle. A joint with "limp_start_deg" goes there instead if it is limp: the
+// gripper opens, as dropping something is better than squashing it.
 #pragma once
 
 #include <future>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,6 +51,7 @@ private:
     int channel = -1;
     ServoCalibration calibration;
     double reset_rad = 0.0;
+    std::optional<double> limp_start_deg;  // where to start if it doesn't hold
     double start_us = -1.0;  // where it was last, or -1 if that isn't known
     double command = 0.0;
     double position = 0.0;
