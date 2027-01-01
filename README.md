@@ -184,8 +184,8 @@ ros2 run rasptank_bringup pick_up.py            # the same, then grips it and li
 ```
 
 - The arm's base reaches 55 degrees to each side.
-- When the software starts, the arm jumps to its middle position. When it stops, the servos keep holding, also an object
-  in the gripper. Don't leave the gripper closed on something for long: its servo keeps pushing.
+- The approach first raises the arm, turns its base to the centre and points the camera at the floor ahead, slowly and
+  from wherever they were. When the software stops, the servos keep holding, also an object in the gripper. Don't leave the gripper closed on something for long: its servo keeps pushing.
 - Hard, flat objects work best. The ultrasonic sensor doesn't hear a sponge, and nothing hard to see should stand in the
   way: the obstacle stop goes by the same sensor. The robot's own shadow makes things harder to see from close by.
 - Closer than 25 cm, the obstacle stop only allows short pushes with a rest after each, and only while a program keeps
@@ -284,9 +284,9 @@ The image is headless (no RViz). It runs as your user, so build output stays you
    If discovery over Wi-Fi is unreliable, use a discovery server or `rmw_zenoh`.
 
 ⚠️ **First run on real hardware: put the robot on a stand, tracks off the ground.**
-On start-up the servos jump to mid-travel one by one, half a second apart: camera, gripper, wrist,
-base rotation, shoulder. There's no feedback, so the
-software can't know where the arm was.
+On start-up the servos switch on one by one, half a second apart: camera, gripper, wrist, base rotation, shoulder. They
+start where they were last. There's no feedback, so if the arm was moved by hand in between, it jumps back. Without a
+saved position, such as on the very first start, they jump to mid-travel.
 
 ## Calibration TODO
 

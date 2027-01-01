@@ -144,6 +144,8 @@
         <param name="pwm_frequency">50</param>
         <!-- Seconds between servo starts, so their inrush currents don't add up. -->
         <param name="start_interval">0.5</param>
+        <!-- Where the servos were last, to start from there. Delete it to start at the reset angles. -->
+        <param name="state_file">~/.ros/rasptank_servos.txt</param>
         <!-- false: servos keep holding when the stack stops, so the arm doesn't drop. -->
         <param name="release_on_shutdown">false</param>
       </hardware>

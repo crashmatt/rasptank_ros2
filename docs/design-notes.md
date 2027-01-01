@@ -59,7 +59,7 @@ What has been tested, what is still an estimate, and why things were built this 
 5. Trying the floor search of `find_objects` while driving, and on other floors. Standing still on wood and a rug, it works.
 6. Optical flow from the camera, to measure real movement.
 7. Front lighting, away from the lens and with a diffuser: objects in shadow, also in the robot's own, are hard to see.
-8. Start the arm from where it was last parked and move it slowly to the middle, instead of jumping there.
+8. Trying on the robot that the arm starts where it was left. Tested without hardware.
 9. Trying the camera's check after a pick-up on the robot (is anything of the object's colour left on the floor?). It works in the simulation. Seeing the object in the gripper would be surer still.
 
 ## Battery monitor plan

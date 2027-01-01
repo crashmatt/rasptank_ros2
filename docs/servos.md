@@ -81,18 +81,26 @@ With the robot software stopped, on the robot:
 
 ```bash
 python3 tools/pose_arm.py                # all five to 0°, one after the other
+python3 tools/pose_arm.py park           # arm up, camera level: a good position to leave it in
 python3 tools/pose_arm.py shoulder=20    # one joint slowly to 20°, the others stay
 tools/release_servos.sh                  # let go: support the arm first
 ```
 
-Servos that were limp jump to 0° first. Lay a phone with a level app along the link, and subtract the tilt of the
+Servos that were limp switch on where they were last, or jump to 0° if that isn't known. Lay a phone with a level app along the link, and subtract the tilt of the
 robot's body. Compare several positions, not just one. `tools/pose_arm.py` has its own copy of the calibration at the
 top, so change both.
 
 ## Starting and stopping
 
-- **At start-up every servo goes to 0°**, one after the other, half a second apart: camera, gripper, wrist, base
-  rotation, shoulder. This keeps their starting currents from adding up. The time is `start_interval`.
+- **At start-up every servo switches on where it was last**, one after the other, half a second apart: camera, gripper,
+  wrist, base rotation, shoulder. This keeps their starting currents from adding up. The time is `start_interval`.
+- **Where it was last:** if a servo still holds, the driver asks the servo board. Otherwise it reads
+  `~/.ros/rasptank_servos.txt`, where it saves the pulses at most once a second while the servos move. The limp arm
+  stays where it is, so this is also right after a power cut.
+- **If you moved the arm by hand, it jumps back.** To start at 0° instead, delete that file. The servos also start at 0°
+  if the file is missing. Keep clear of the arm in both cases.
+- **Parking:** leave the arm up with `python3 tools/pose_arm.py park`. There it is out of the way of the camera and the
+  ultrasonic sensor, and it is where `approach_object.py` and `pick_up.py` start from.
 - **When the software stops, the servos keep holding**, so the arm doesn't drop. Release them with
   `tools/release_servos.sh`, or set `release_on_shutdown` to `true`.
 - **On a restart, servos that are holding keep holding** until their turn. The driver doesn't restart the chip if

@@ -90,7 +90,7 @@ class FaceObject(Node):
         self.widths, self.heights = {}, {}  # m, of the objects in the newest pictures, by place
         self.colours = {}  # the real ones, as in the markers
         self.create_subscription(MarkerArray, '/objects', self.on_objects, 5)
-        self.pan = None
+        self.pan, self.joints = None, {}  # radians
         self.create_subscription(JointState, '/joint_states', self.on_joints, 10)
         self.arm = self.create_publisher(JointTrajectory, '/arm_controller/joint_trajectory', 1)
         self.cmd = None
@@ -108,6 +108,7 @@ class FaceObject(Node):
         self.seen.append(list(mine))
 
     def on_joints(self, m):
+        self.joints.update(zip(m.name, m.position))
         if PAN in m.name:
             self.pan = m.position[m.name.index(PAN)]
 
@@ -213,10 +214,16 @@ class FaceObject(Node):
                           + " doesn't answer: is the robot software running?")
                 return None
             rclpy.spin_once(self, timeout_sec=0.1)
+        if not self.prepare():
+            return None
         place = self.look()
         if place is None:
             log.error(f'no {self.what or "object"} within {self.within} m: is find_objects running?')
         return place
+
+    def prepare(self):
+        """What has to move before it looks. The arm starts where it was last. Returns whether it worked."""
+        return True
 
     def face(self, place):
         """Returns the object's place in front of the robot, or None if it didn't work."""

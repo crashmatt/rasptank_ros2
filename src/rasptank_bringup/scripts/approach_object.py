@@ -28,6 +28,7 @@ from face_object import FaceObject, pan_to, same_place, turned, wrap
 FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
 LENS_X, LENS_Z = 0.072, 0.185
 LAST_LOOK = 0.165, 0.235  # m in front. Any closer, the object's foot is below the picture
+START_TILT = math.radians(-15)  # sees the floor from 25 cm in front up to the horizon
 LOWEST_TILT = -26  # degrees. The camera's end of travel is at about -28
 PUSH_TIME = 0.30  # s, the longest. The same as in obstacle_stop.yaml
 TURN_TIME = 0.15  # s, the push for which PUSH_TURN was measured
@@ -214,14 +215,21 @@ class ApproachObject(FaceObject):
         self.wait(1.0)
         return turned((place[0] + 1.2 * math.dist(self.x, at), place[1]), wrap(self.odom - yaw))
 
+    def prepare(self):
+        """Raise the arm out of the way, slowly, and look at the floor straight ahead."""
+        self.get_logger().info('raising the arm')
+        up = {'shoulder_lift_joint': math.radians(29), 'wrist_flex_joint': math.radians(30)}
+        way = max(abs(angle - self.joints.get(j, 0.0)) for j, angle in up.items())
+        self.move(self.arm, up, max(way / 0.7, 0.5))
+        self.move(self.tilt, {'camera_tilt_joint': START_TILT}, 1.0)
+        return abs(self.pan) < 0.02 or self.swing(0.0)
+
     def drive_up(self):
         """Returns the object's place in front of the robot at the end, or None if it didn't get there."""
         log = self.get_logger()
         place = self.start()
         if place is None:
             return None
-        log.info('raising the arm')
-        self.move(self.arm, {'shoulder_lift_joint': math.radians(29), 'wrist_flex_joint': math.radians(30)}, 2.5)
         confirmed = False
         for _ in range(8):
             if self.low and math.hypot(*place) - FRONT < 0.42:
@@ -299,8 +307,8 @@ class ApproachObject(FaceObject):
                 again = self.look_at(place, patience=3.0)  # aim again, as the pushes also twist the robot
             if again is not None:
                 self.width = self.widths[again]
-                self.height = self.heights.get(again, self.height)
-                # Another marker for the same thing may know its colour.
+                # Another marker for the same thing may know its height and colour.
+                self.height = self.heights.get(same_place(again, self.heights, 0.04), self.height)
                 self.colour = self.colours.get(same_place(again, self.colours, 0.04), self.colour)
                 if seen is None and rolled is None and not blind:
                     self.travelled(before - again[0] + FRONT, seconds)

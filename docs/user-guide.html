@@ -25,7 +25,8 @@ first floor drive slowly, in a clear space, with someone ready to switch off the
 <li><strong>It stops by itself only for what the distance sensor sees straight ahead.</strong> It doesn't notice stairs and edges, low
   or soft objects, or anything beside or behind it. Tested in simulation only so far, so stay ready to stop it.</li>
 <li><strong>Nothing stops the arm from hitting the floor or the robot itself.</strong> Make small moves.</li>
-<li><strong>To stop everything, switch off or unplug the power.</strong> The arm then drops.</li>
+<li><strong>To stop everything, switch off or unplug the power.</strong> The arm then goes limp. It usually
+  stays where it is, but it can drop if it is stretched out or holds something.</li>
 </ul>
 <h2 id="power">Power</h2>
 <div class="table"><table>
@@ -129,7 +130,8 @@ Pi's own 5 V supply. It does not protect the battery.</p>
 source /opt/ros/jazzy/setup.bash &amp;&amp; source install/setup.bash
 ros2 launch rasptank_bringup bringup.launch.py rviz:=false
 </code></pre>
-<p>The arm moves to its middle position and the lights turn green. <strong>Leave the robot still for 20 seconds</strong>,
+<p>The servos switch on one by one where the arm was left, and the lights turn green. If you moved the arm by hand, it
+jumps back to where it was: see <a href="servos.html#starting-and-stopping">Starting and stopping</a>. <strong>Leave the robot still for 20 seconds</strong>,
 so it can calibrate its motion sensor.</p>
 <p>Leave this terminal open. Ctrl+C in it stops the robot software.</p>
 <h2 id="controlling-it-from-the-pc">Controlling it from the PC</h2>

@@ -13,7 +13,8 @@ see the [README](README.md) and the [guides](docs/index.html) (open that file in
 - **It stops by itself only for what the distance sensor sees straight ahead.** It doesn't notice stairs and edges, low
   or soft objects, or anything beside or behind it. Tested in simulation only so far, so stay ready to stop it.
 - **Nothing stops the arm from hitting the floor or the robot itself.** Make small moves.
-- **To stop everything, switch off or unplug the power.** The arm then drops.
+- **To stop everything, switch off or unplug the power.** The arm then goes limp. It usually
+  stays where it is, but it can drop if it is stretched out or holds something.
 
 ## Power
 
@@ -76,7 +77,8 @@ source /opt/ros/jazzy/setup.bash && source install/setup.bash
 ros2 launch rasptank_bringup bringup.launch.py rviz:=false
 ```
 
-The arm moves to its middle position and the lights turn green. **Leave the robot still for 20 seconds**,
+The servos switch on one by one where the arm was left, and the lights turn green. If you moved the arm by hand, it
+jumps back to where it was: see [Starting and stopping](docs/servos.md#starting-and-stopping). **Leave the robot still for 20 seconds**,
 so it can calibrate its motion sensor.
 
 Leave this terminal open. Ctrl+C in it stops the robot software.

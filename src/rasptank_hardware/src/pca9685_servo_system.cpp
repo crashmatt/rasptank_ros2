@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -46,6 +47,10 @@ CallbackReturn Pca9685ServoSystem::on_init(
     if (!(start_interval_ >= 0.0 && start_interval_ <= 5.0)) {
       throw std::invalid_argument("start_interval must be 0..5 s");
     }
+
+    // Mock servos don't remember, unless the environment says where.
+    const char * file = std::getenv("RASPTANK_SERVO_FILE");
+    state_file_ = expand_home(file ? file : mock_ ? "" : param_str(hw, "state_file", ""));
 
     servos_.clear();
     for (const auto & joint : info_.joints) {
@@ -136,11 +141,12 @@ CallbackReturn Pca9685ServoSystem::on_cleanup(const rclcpp_lifecycle::State &)
 
 CallbackReturn Pca9685ServoSystem::on_activate(const rclcpp_lifecycle::State &)
 {
-  // No position feedback: write() drives every servo to a known pose, one by one, so state
-  // matches reality once all have started. Not done here, as waiting would stall the tracks.
-  for (auto & s : servos_) {
-    s.command = s.position = s.reset_rad;
-    s.applied_us = -1.0;
+  // write() switches the servos on one by one. Not done here, as waiting would stall the tracks.
+  try {
+    find_last_positions();
+  } catch (const std::exception & e) {
+    RCLCPP_ERROR(get_logger(), "can't read the servos' positions: %s", e.what());
+    return CallbackReturn::ERROR;
   }
   starter_.reset(start_interval_);
   return CallbackReturn::SUCCESS;
@@ -148,11 +154,13 @@ CallbackReturn Pca9685ServoSystem::on_activate(const rclcpp_lifecycle::State &)
 
 CallbackReturn Pca9685ServoSystem::on_deactivate(const rclcpp_lifecycle::State &)
 {
+  remember(steady_seconds(), true);
   return CallbackReturn::SUCCESS;  // servos hold their last position
 }
 
 CallbackReturn Pca9685ServoSystem::on_shutdown(const rclcpp_lifecycle::State &)
 {
+  remember(steady_seconds(), true);
   release_outputs();
   pca_.close();
   return CallbackReturn::SUCCESS;
@@ -196,6 +204,7 @@ return_type Pca9685ServoSystem::write(const rclcpp::Time &, const rclcpp::Durati
         apply(s, s.command);
       }
     }
+    remember(steady_seconds(), false);
   } catch (const std::exception & e) {
     RCLCPP_ERROR(get_logger(), "servo write failed: %s", e.what());
     return return_type::ERROR;
@@ -214,6 +223,65 @@ void Pca9685ServoSystem::apply(Servo & s, double angle_rad)
     s.applied_us = us;
   }
   s.position = deg * DEG_TO_RAD;
+}
+
+void Pca9685ServoSystem::find_last_positions()
+{
+  saved_ = state_file_.empty() ? ServoPulses() : load_pulses(state_file_);
+  for (auto & s : servos_) {
+    const auto & c = s.calibration;
+    double us = mock_ || !pca_.is_open() ? 0.0 : pca_.pulse_width_us(s.channel);
+    const char * from = "still holding";
+    if (us <= 0.0 && saved_.count(s.channel)) {
+      us = saved_.at(s.channel);
+      from = "as saved";
+    }
+    const bool known = us >= c.min_us - 5.0 && us <= c.max_us + 5.0;
+    s.start_us = known ? us : -1.0;
+    const double deg = known ?
+      clamp_servo_angle_deg(c, pulse_us_to_servo_angle_deg(c, us)) : s.reset_rad * RAD_TO_DEG;
+    s.command = s.position = deg * DEG_TO_RAD;
+    s.applied_us = -1.0;
+    RCLCPP_INFO(
+      get_logger(), "%s starts at %.1f deg, %s", s.joint.c_str(), deg, known ? from : "its reset angle");
+  }
+}
+
+void Pca9685ServoSystem::remember(double now, bool wait)
+{
+  if (state_file_.empty()) {
+    return;
+  }
+  if (saving_.valid()) {
+    if (!wait && saving_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+      return;
+    }
+    if (!saving_.get()) {
+      RCLCPP_ERROR(get_logger(), "can't save the servos' positions in %s", state_file_.c_str());
+      state_file_.clear();
+      return;
+    }
+  }
+  if (!wait && now - last_save_ < 1.0) {
+    return;
+  }
+  ServoPulses pulses;
+  for (const auto & s : servos_) {
+    const double us = s.applied_us >= 0.0 ? s.applied_us : s.start_us;
+    if (us >= 0.0) {
+      pulses[s.channel] = us;
+    }
+  }
+  if (pulses == saved_ || pulses.empty()) {
+    return;
+  }
+  saved_ = pulses;
+  last_save_ = now;
+  // In another thread: a slow SD card would stall the tracks.
+  saving_ = std::async(std::launch::async, save_pulses, state_file_, pulses);
+  if (wait && !saving_.get()) {
+    RCLCPP_ERROR(get_logger(), "can't save the servos' positions in %s", state_file_.c_str());
+  }
 }
 
 void Pca9685ServoSystem::release_outputs()

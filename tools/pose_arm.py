@@ -4,8 +4,10 @@
   python3 tools/pose_arm.py                 all five to 0 deg, one after the other
   python3 tools/pose_arm.py shoulder=20     move one or more joints slowly, the others stay
   python3 tools/pose_arm.py --only camera=5 the same, but servos that are limp stay limp
+  python3 tools/pose_arm.py park            the parking position: arm up, out of the camera's way
   python3 tools/pose_arm.py --dry wrist=10  only show the pulses
 
+Limp servos start where they were last, as saved in ~/.ros/rasptank_servos.txt, or else jump to 0 deg.
 Angles and pulses are as in rasptank.ros2_control.xacro. Not while the robot software is running.
 Let go of the arm with tools/release_servos.sh.
 """
@@ -23,6 +25,8 @@ JOINTS = {'camera': (4, -27, 48, 1, 121, -167), 'gripper': (3, -45, 45, 1, 126, 
           'shoulder': (1, -91, 29, 1, 121, 359)}
 PRESCALE = 121  # 50 Hz
 SPEED = 20.0  # deg/s
+PARK = {'wrist': 30.0, 'shoulder': 29.0, 'pan': 0.0, 'camera': 0.0}
+MEMORY = os.path.expanduser('~/.ros/rasptank_servos.txt')  # channel and pulse in us, also used by the servo driver
 
 
 def ticks(joint, deg):
@@ -36,6 +40,32 @@ def degrees(joint, count):
     return (count * 1e6 / 50 / 4096 - 1500 - offset) * span / 1400 * direction
 
 
+def remembered():
+    """The joints' last angles as far as they are known."""
+    try:
+        rows = [line.split() for line in open(MEMORY)]
+        pulses = {int(r[0]): float(r[1]) for r in rows if len(r) == 2}
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for j, (channel, lo, hi, *_) in JOINTS.items():
+        if 800 <= pulses.get(channel, 0) <= 2200:
+            out[j] = min(max(degrees(j, pulses[channel] * 50 * 4096 / 1e6), lo), hi)
+    return out
+
+
+def remember(angles):
+    """Save the angles. Joints that aren't in it keep what was saved."""
+    known = {**remembered(), **{j: d for j, d in angles.items() if d is not None}}
+    os.makedirs(os.path.dirname(MEMORY), exist_ok=True)
+    with open(MEMORY + '.new', 'w') as f:
+        for j, d in known.items():
+            f.write(f'{JOINTS[j][0]} {ticks(j, d) * 1e6 / 50 / 4096:.1f}\n')
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(MEMORY + '.new', MEMORY)
+
+
 def low_voltage():
     return any(open(f).read().strip() == '1' for f in glob.glob('/sys/class/hwmon/hwmon*/in0_lcrit_alarm'))
 
@@ -44,6 +74,9 @@ def main():
     args = sys.argv[1:]
     dry, only = '--dry' in args, '--only' in args
     goal = {}
+    if 'park' in args:
+        args.remove('park')
+        goal = dict(PARK)
     for a in [a for a in args if a not in ('--dry', '--only')]:
         joint, _, deg = a.partition('=')
         if joint not in JOINTS or not deg:
@@ -87,12 +120,12 @@ def main():
     else:
         os.write(bus, bytes([0x00, 0x20]))
 
-    # A limp servo jumps, so they start at 0 deg, one by one.
-    now = {j: current(j) for j in JOINTS}
+    # Limp servos start where they were last, one by one. Without that they jump to 0 deg.
+    now, last = {j: current(j) for j in JOINTS}, remembered()
     for j in JOINTS:
         if now[j] is None and (j in goal or not only):
-            put(j, 0)
-            now[j] = 0.0
+            now[j] = last.get(j, 0.0)
+            put(j, now[j])
             time.sleep(0.7)
             if low_voltage():
                 sys.exit(f'Low voltage after starting {j}, stopped')
@@ -100,15 +133,18 @@ def main():
     start = {j: now[j] for j in target}
     duration = max(abs(target[j] - start[j]) for j in target) / SPEED
     begin = time.monotonic()
-    while duration > 0:
-        part = min((time.monotonic() - begin) / duration, 1)
-        for j in target:
-            put(j, start[j] + (target[j] - start[j]) * part)
-        if low_voltage():
-            sys.exit('Low voltage, stopped')
-        if part == 1:
-            break
-        time.sleep(0.02)
+    try:
+        while duration > 0:
+            part = min((time.monotonic() - begin) / duration, 1)
+            for j in target:
+                put(j, start[j] + (target[j] - start[j]) * part)
+            if low_voltage():
+                sys.exit('Low voltage, stopped')
+            if part == 1:
+                break
+            time.sleep(0.02)
+    finally:
+        remember({j: current(j) for j in JOINTS})
     held = {j: current(j) for j in JOINTS}
     print('holding ' + ', '.join(f'{j} limp' if d is None else f'{j} {d:.1f}' for j, d in held.items()))
 

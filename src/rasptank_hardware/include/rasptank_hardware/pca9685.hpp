@@ -29,6 +29,8 @@ public:
   // channel 0..15, or -1 for all channels.
   void set_pulse_width_us(int channel, double us);
   void set_duty(int channel, double fraction);  // 0..1
+  // The pulse that a channel puts out now, or 0 if it is off.
+  double pulse_width_us(int channel);
   void all_off() {set_duty(-1, 0.0);}
 
 private:

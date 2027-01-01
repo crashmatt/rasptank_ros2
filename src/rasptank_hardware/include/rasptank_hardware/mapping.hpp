@@ -28,6 +28,13 @@ inline double clamp_servo_angle_deg(const ServoCalibration & c, double deg)
   return std::clamp(deg, c.min_limit_deg, c.max_limit_deg);
 }
 
+// Pulse width (us) -> joint angle (deg), not limited.
+inline double pulse_us_to_servo_angle_deg(const ServoCalibration & c, double us)
+{
+  return (us - 0.5 * (c.min_us + c.max_us) - c.center_offset_us) * c.direction * c.angle_range_deg /
+         (c.max_us - c.min_us);
+}
+
 // Joint angle (deg, 0 = centre) -> pulse width (us), limited to the safe range.
 inline double servo_angle_deg_to_pulse_us(const ServoCalibration & c, double deg)
 {

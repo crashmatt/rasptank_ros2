@@ -97,6 +97,13 @@ void Pca9685::set_pulse_width_us(int channel, double us)
   set_duty(channel, us / period_us_);
 }
 
+double Pca9685::pulse_width_us(int channel)
+{
+  const uint8_t reg = static_cast<uint8_t>(LED0_ON_L + 4 * channel + 2);
+  const int low = read_reg(reg), high = read_reg(reg + 1);
+  return high & 0x10 ? 0.0 : ((high & 0x0F) << 8 | low) * period_us_ / 4096.0;
+}
+
 void Pca9685::set_duty(int channel, double fraction)
 {
   const long steps = std::lround(fraction * 4096.0);

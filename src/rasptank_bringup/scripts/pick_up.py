@@ -97,7 +97,7 @@ def plan(near, width, low=False, beyond=0.008, steps=6):
 
 def has_fallen(height, before):
     """A thing that lies pointing at the camera looks upright, but less high than it stood before. In m, or None."""
-    return None not in (height, before) and height < 0.7 * before
+    return None not in (height, before) and height < 0.75 * before
 
 
 class PickUp(ApproachObject):
@@ -186,7 +186,9 @@ class PickUp(ApproachObject):
         pushed = seen is not None and seen < place[0] - FRONT + 0.15  # it stands there, perhaps pushed ahead
         place = self.back_off(0.17, place)
         found = self.look_at(place, patience=3.0)
-        fallen = found is not None and has_fallen(self.heights.get(same_place(found, self.heights, 0.04)), self.height)
+        height = self.heights.get(same_place(found, self.heights, 0.04)) if found else None
+        fallen = has_fallen(height, self.height)
+        log.debug(f'found {found}, height {height}, before {self.height}, sensor {seen}')
         if found is not None and not fallen or found is None and pushed:
             return None
         lies = found if fallen else self.left_behind(place)
