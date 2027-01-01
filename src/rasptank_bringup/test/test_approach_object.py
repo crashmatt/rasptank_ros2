@@ -65,3 +65,21 @@ def test_a_push_can_go_further_than_the_last_ones():
     assert ao.is_it(0.30, 0.367, 0.307, 0.30) and ao.is_it(0.37, 0.367, 0.307, 0.30)  # it can also stay where it is
     assert not ao.is_it(0.12, 0.367, 0.307, 0.30)  # something nearer
     assert not ao.is_it(0.45, 0.367, 0.307, 0.30)  # it looks past the object
+
+
+def test_no_push_skips_the_close_look():
+    # On the robot a single push went 12 cm, from 26 to 14 cm, and the width was never measured.
+    assert ao.LAST_LOOK[1] - ao.LAST_LOOK[0] > 0.14
+
+
+def test_the_width_from_afar_counts_until_there_is_a_nearer_one():
+    from types import SimpleNamespace
+    far, near = (0.50, -0.01), (0.30, -0.01)
+    o = SimpleNamespace(widths={far: 0.023}, heights={}, colours={}, width=None, height=0.1, colour=None)
+    ao.ApproachObject.measure(o, far)
+    assert (o.width, o.height) == (0.023, 0.1)
+    o.widths[near] = 0.021
+    ao.ApproachObject.measure(o, near)
+    assert o.width == 0.021
+    ao.ApproachObject.measure(o, (0.2, 0.1))  # not seen there
+    assert o.width == 0.021

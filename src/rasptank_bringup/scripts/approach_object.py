@@ -27,7 +27,8 @@ from face_object import FaceObject, pan_to, same_place, turned, wrap
 
 FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
 LENS_X, LENS_Z = 0.072, 0.185
-LAST_LOOK = 0.165, 0.235  # m in front. Any closer, the object's foot is below the picture
+# m in front. Any closer, the object's foot is below the picture. Wider than the longest push, as that could skip it.
+LAST_LOOK = 0.165, 0.31
 START_TILT = math.radians(-15)  # sees the floor from 25 cm in front up to the horizon
 LOWEST_TILT = -26  # degrees. The camera's end of travel is at about -28
 PUSH_TIME = 0.30  # s, the longest. The same as in obstacle_stop.yaml
@@ -134,6 +135,13 @@ class ApproachObject(FaceObject):
     def travelled(self, metres, seconds):
         self.travels.append(metres / seconds)
         self.push_travel = usual(self.travels)
+
+    def measure(self, place):
+        """Note what the last look says about the thing here. The nearest look is the most exact, and comes last."""
+        # Another marker for the same thing may know its height and colour.
+        self.width = self.widths.get(same_place(place, self.widths, 0.04), self.width)
+        self.height = self.heights.get(same_place(place, self.heights, 0.04), self.height)
+        self.colour = self.colours.get(same_place(place, self.colours, 0.04), self.colour)
 
     def halt(self):
         for _ in range(5):
@@ -248,7 +256,7 @@ class ApproachObject(FaceObject):
                 confirmed = True
             else:
                 seen = None
-            self.height = self.heights.get(place, self.height)
+            self.measure(place)
             if ahead < 0.42:  # from here on obstacle_stop would hold it
                 break
             # The tracks can roll a third further or shorter than the odometry says.
@@ -306,10 +314,7 @@ class ApproachObject(FaceObject):
             if LAST_LOOK[0] < ahead < LAST_LOOK[1] or (seen is None and ahead > LAST_LOOK[0]):
                 again = self.look_at(place, patience=3.0)  # aim again, as the pushes also twist the robot
             if again is not None:
-                self.width = self.widths[again]
-                # Another marker for the same thing may know its height and colour.
-                self.height = self.heights.get(same_place(again, self.heights, 0.04), self.height)
-                self.colour = self.colours.get(same_place(again, self.colours, 0.04), self.colour)
+                self.measure(again)
                 if seen is None and rolled is None and not blind:
                     self.travelled(before - again[0] + FRONT, seconds)
                 place = (again[0] if seen is None else place[0], again[1])
