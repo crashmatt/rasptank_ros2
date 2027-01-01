@@ -60,3 +60,8 @@ def test_nothing_touches_the_object_or_the_tracks_on_the_way(ahead, low):
             tip = pu.hand(*pose, pu.tool_length(pu.OPEN))
             assert b in way or tip[0] < near or tip[1] > high, (pose, tip)
             assert tip[0] > pu.FRONT - pu.PAN_X + 0.005 and tip[1] > 0.015, (pose, tip)
+
+
+def test_a_lying_thing_looks_less_high():
+    assert pu.has_fallen(0.055, 0.12) and not pu.has_fallen(0.11, 0.12)
+    assert not pu.has_fallen(None, 0.12) and not pu.has_fallen(0.05, None)

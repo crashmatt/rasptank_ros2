@@ -229,3 +229,23 @@ def test_narrow_thing_before_a_background_like_itself():
     upright(img, r, (0.95, 0.05), 0.035, 0.11, (95, 98, 105))
     found = narrow(img, r)
     assert len(found) == 1 and np.allclose(found[0][0][:2], (0.95, 0.05), atol=0.03)
+
+
+def test_anything_of_one_colour():
+    """Lying flat and partly in the shade, which the other searches leave out."""
+    img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
+    blue, bgr = (150, 70, 20), np.array([150, 70, 20])
+    cv2.rectangle(img, (250, 300), (400, 330), blue, -1)
+    img[:, 330:] = img[:, 330:] * 0.6
+    img = np.clip(img + np.random.default_rng(1).normal(0, 6, img.shape), 0, 255).astype(np.uint8)
+    (_, x, y, w, h), = fo.find_alike(img, bgr, top=100)
+    assert x == pytest.approx(250, abs=6) and w > 70
+    assert y == pytest.approx(300, abs=6) and h == pytest.approx(31, abs=6)
+    assert fo.find_alike(img[:290], bgr, top=100) == []  # only floor and shadow
+    assert fo.find_alike(img, np.array([80, 160, 200]), top=100) is None  # like the floor
+
+
+def test_the_colour_of_a_blob():
+    img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
+    cv2.rectangle(img, (300, 200), (330, 300), (150, 70, 20), -1)
+    assert np.allclose(fo.colour_of(img, ('narrow', 300, 200, 31, 101)), (150, 70, 20))

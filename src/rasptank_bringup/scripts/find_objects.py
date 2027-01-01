@@ -11,6 +11,9 @@ Three ways, chosen with the parameter method (floor, narrow, colour, or both for
 Publishes /objects (visualization_msgs/MarkerArray), one marker per object, in base_footprint: x ahead, y left.
 The position is the point where the object's near side touches the floor. ns is "object", "narrow" or the colour,
 scale the size. The floor search doesn't know the height, narrow and colour measure it.
+Colours in the markers are the real ones if they aren't see-through.
+Asked on /objects/look_for (std_msgs/ColorRGBA, for one second), it publishes on /objects/alike where there is anything
+of that colour on the floor, also lying. It stays silent if the floor looks too much like it.
 Publishes /objects/image/compressed, the picture with the objects drawn in, when somebody watches it.
 It assumes a flat floor. Objects whose foot is outside the picture are not reported.
 """
@@ -25,6 +28,7 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
+from std_msgs.msg import ColorRGBA
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -342,6 +346,32 @@ def find_narrow(bgr, distance, focal, shrink=2):
     return out
 
 
+def colour_of(bgr, blob):
+    """The usual colour of the middle of a blob."""
+    _, x, y, w, h = blob
+    part = bgr[y + h // 4:max(y + 3 * h // 4, y + h // 4 + 1), x + w // 3:max(x + 2 * w // 3, x + w // 3 + 1)]
+    return np.median(part.reshape(-1, 3), axis=0)
+
+
+def find_alike(bgr, colour, top=0, shrink=2):
+    """Patches of this colour below the row top, standing or lying: [('alike', x, y, w, h)] in pixels. None if the floor
+    is too much like it to tell. Brightness counts less, as it changes with the shadows."""
+    small = cv2.resize(bgr, None, fx=1 / shrink, fy=1 / shrink, interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(cv2.medianBlur(small, 5), cv2.COLOR_BGR2LAB).astype(np.float32)[top // shrink:]
+    wanted = cv2.cvtColor(np.uint8([[colour]]), cv2.COLOR_BGR2LAB).astype(np.float32)[0, 0]
+    scale = CLEAR * (2, 1, 1)
+    floor = np.median(lab.reshape(-1, 3), axis=0)
+    apart = np.linalg.norm((wanted - floor) / scale)
+    if apart < 1.5:
+        return None
+    off = np.linalg.norm((lab - wanted) / scale, axis=2)
+    like_it = (off < 0.5 * np.linalg.norm((lab - floor) / scale, axis=2)) & (off < max(1.2, 0.4 * apart))
+    mask = cv2.morphologyEx(like_it.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    return [('alike', *(int(shrink * v) for v in (x, y + top // shrink, w, h)))
+            for x, y, w, h, area in stats[1:count] if area >= 60]
+
+
 def could_be_held(width, height):
     """Whether something of this size (m) is worth going to. pick_up.py decides if it fits the gripper."""
     return 0.012 <= width <= 0.085 and 0.035 <= height <= 0.17 and height > 0.7 * width
@@ -423,6 +453,10 @@ class FindObjects(Node):
             self.create_subscription(Image, 'image', self.keep, newest)
         self.create_subscription(CameraInfo, 'camera_info', self.lens, newest)
         self.out = self.create_publisher(MarkerArray, 'objects', 5)
+        # Somebody may ask for anything of one colour, such as pick_up.py: did it drop the object?
+        self.wanted, self.wanted_until = None, 0.0
+        self.create_subscription(ColorRGBA, 'objects/look_for', self.look_for, 1)
+        self.alike = self.create_publisher(MarkerArray, 'objects/alike', 1)
         self.view = self.create_publisher(CompressedImage, 'objects/image/compressed', qos_profile_sensor_data)
         self.period = 1.0 / self.declare_parameter('rate', 5.0).value
 
@@ -435,6 +469,9 @@ class FindObjects(Node):
                 rclpy.spin_once(self, timeout_sec=0.02)
             self.work()
             time.sleep(max(0.0, start + self.period - time.monotonic()))
+
+    def look_for(self, m):
+        self.wanted, self.wanted_until = 255 * np.array([m.b, m.g, m.r]), time.monotonic() + 1.0
 
     def keep(self, m):
         self.picture = m
@@ -473,14 +510,17 @@ class FindObjects(Node):
         rotation = rotation_matrix(t.rotation)
         camera = np.array([t.translation.x, t.translation.y, t.translation.z])
         markers, found, standing = MarkerArray(), [], []
+        if time.monotonic() < self.wanted_until:
+            self.show_alike(m.header.stamp, bgr, k, d, rotation, camera)
         if self.method == 'narrow':
             found = self.narrow(bgr, k, d, rotation, camera)
             here = self.on_map([place[0] for _, place in found])
             keep = steady([(p, np.hypot(*q[1][0][:2])) for p, q in zip(here, found)], self.past)
             self.past.append(here)
             found = [q for q, ok in zip(found, keep) if ok]
-            for _, place in found:
-                markers.markers.append(self.marker(m.header.stamp, len(markers.markers), 'narrow', *place))
+            for blob, place in found:
+                markers.markers.append(self.marker(m.header.stamp, len(markers.markers), 'narrow', *place,
+                                                   colour_of(bgr, blob)))
         elif self.method != 'colour':
             standing = self.standing(bgr, k, d, rotation, camera)
             here = self.on_map([spot for spot, _, _ in standing])
@@ -494,10 +534,28 @@ class FindObjects(Node):
             place = locate(blob, bgr.shape, k, d, rotation, camera, self.max_distance)
             found.append((blob, place))
             if place:
-                markers.markers.append(self.marker(m.header.stamp, len(markers.markers), blob[0], *place))
+                markers.markers.append(self.marker(m.header.stamp, len(markers.markers), blob[0], *place,
+                                                   colour_of(bgr, blob)))
         self.out.publish(markers)
         if self.view.get_subscription_count():
             self.draw(m, bgr.copy(), found, standing)
+
+    def show_alike(self, stamp, bgr, k, d, rotation, camera):
+        """Publish where there is something of the wanted colour. Nothing at all if that can't be told."""
+        distance = floor_distance(bgr.shape, k, d, rotation, camera, self.floor_reach)
+        if not np.isfinite(distance).any():
+            return
+        blobs = find_alike(bgr, self.wanted, top=int(np.isfinite(distance).argmax()))
+        if blobs is None:
+            self.get_logger().warn('the floor has nearly the same colour: can\'t tell', throttle_duration_sec=5)
+            return
+        out = MarkerArray()
+        for blob in blobs:
+            _, x, y, w, h = blob
+            spot = on_floor(ray(k, d, x + w / 2 - 0.5, min(y + h, bgr.shape[0] - 1) - 0.5), rotation, camera)
+            if spot is not None:
+                out.markers.append(self.marker(stamp, len(out.markers), 'alike', spot, 0.02, 0.02, self.wanted))
+        self.alike.publish(out)
 
     def on_map(self, spots):
         """The places in the odom frame, which stays put while the robot drives."""
@@ -535,15 +593,17 @@ class FindObjects(Node):
                 out.append((blob, place))
         return out
 
-    def marker(self, stamp, number, colour, spot, width, height):
+    def marker(self, stamp, number, colour, spot, width, height, bgr=None):
+        """bgr is its real colour, if known: then the marker isn't see-through."""
         o = Marker(ns=colour, id=number, type=Marker.CYLINDER, action=Marker.ADD)
         o.header.frame_id, o.header.stamp = FLOOR, stamp
         o.pose.position.x, o.pose.position.y, o.pose.position.z = float(spot[0]), float(spot[1]), height / 2
         o.pose.orientation.w = 1.0
         o.scale.x = o.scale.y = max(width, 0.005)
         o.scale.z = max(height, 0.005)
-        b, g, r = DRAW.get(colour, (200, 200, 200))
-        o.color.r, o.color.g, o.color.b, o.color.a = r / 255, g / 255, b / 255, 0.8
+        b, g, r = DRAW.get(colour, (200, 200, 200)) if bgr is None else bgr
+        o.color.r, o.color.g, o.color.b = float(r / 255), float(g / 255), float(b / 255)
+        o.color.a = 0.8 if bgr is None else 1.0
         o.lifetime.nanosec = 700_000_000
         return o
 

@@ -201,8 +201,9 @@ ros2 run rasptank_bringup pick_up.py            # the same, then grips it and li
   7 cm in front of the tracks. The camera sees the floor only from about 16 cm on. The last pushes go by how much
   nearer the sensor sees whatever is behind the object, or by reckoning if it sees nothing there.
   If it doesn't point at the object before these pushes, or loses an object that the sensor saw, it reverses 10 to 15 cm and lines up again, twice at most.
-  **Afterwards it reverses about 10 cm** to look whether the object is gone, and tries once more if not. If it knocked
-  the object over or dropped it, the camera may not see it any more, and then it wrongly reports that it lifted it.
+- **Afterwards `pick_up.py` reverses about 20 cm** and checks with the camera that nothing of the object's colour is left
+  on the floor there. If the object still stands, it tries once more. If it lies there, it says that it fell over and
+  gives up. If the floor has nearly the same colour, it says that it can't tell. Only tested in the simulation so far.
 - Things that the sensor sees are gripped at 5 cm or higher, so that the back of the gripper stays clear of them. If the
   sensor misses a tall thing, the gripper comes down on top of it.
 - For a pick-up the upper arm goes below level. The camera then fits between its two side plates, so they don't collide.

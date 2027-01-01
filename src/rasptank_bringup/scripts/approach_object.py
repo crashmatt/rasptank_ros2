@@ -23,7 +23,7 @@ from sensor_msgs.msg import Range
 from std_msgs.msg import Float32
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
-from face_object import FaceObject, pan_to, turned, wrap
+from face_object import FaceObject, pan_to, same_place, turned, wrap
 
 FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
 LENS_X, LENS_Z = 0.072, 0.185
@@ -110,6 +110,7 @@ class ApproachObject(FaceObject):
         self.pushes = param('pushes', 40)
         self.x, self.ranges = None, []
         self.width = self.height = None  # m, from the last look
+        self.colour = None
         self.twist = 0.0  # radians that a push turns it by itself
         self.push_travel, self.push_turn = PUSH_TRAVEL, PUSH_TURN
         self.travels = [PUSH_TRAVEL]
@@ -299,6 +300,8 @@ class ApproachObject(FaceObject):
             if again is not None:
                 self.width = self.widths[again]
                 self.height = self.heights.get(again, self.height)
+                # Another marker for the same thing may know its colour.
+                self.colour = self.colours.get(same_place(again, self.colours, 0.04), self.colour)
                 if seen is None and rolled is None and not blind:
                     self.travelled(before - again[0] + FRONT, seconds)
                 place = (again[0] if seen is None else place[0], again[1])

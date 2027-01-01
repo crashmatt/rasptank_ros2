@@ -7,6 +7,7 @@ With --turned the tank starts from another direction.
 With --low the stick is only 50 mm high, so the ultrasonic sensor looks over it.
 With --moved somebody moves the stick 8 cm aside while the gripper comes down, so it has to try again. (After 5 cm the
 open gripper still knocks it over.)
+With --drop the lifted stick is put flat on the floor, and pick_up.py has to notice.
 With --wide the stick is 45 mm wide, which pick_up.py has to refuse.
 """
 import math
@@ -77,12 +78,20 @@ def main():
         if 'lowering the gripper' in line:
             ahead, left = seen_from(n, stick_place(), 0.045 if wide else 0.022)
             print(f'      really {ahead * 100:.1f} cm in front, {left * 100:+.1f} cm to the left', flush=True)
+        if '--drop' in sys.argv and ': gripping' in line:
+            x, y, _ = stick_place()
+            time.sleep(6)  # the arm is up again
+            gz('set_pose', 'Pose', f'name: "stick" position: {{x: {x + 0.03}, y: {y}, z: 0.012}} '
+               'orientation: {x: 0.5, y: 0.5, z: 0.5, w: 0.5}')
         if move and 'lowering the gripper' in line:
             move = False
             x, y, _ = stick_place()
             gz('set_pose', 'Pose', f'name: "stick" position: {{x: {x}, y: {y + 0.08}, z: {high / 2}}}')
     run.wait()
-    n.check('exit code', run.returncode, int(wide), 0)
+    drop = '--drop' in sys.argv
+    n.check('exit code', run.returncode, int(wide or drop), 0)
+    if drop:
+        n.check('noticed that it lies there', 'it fell over' in said, 1, 0)
     if '--moved' in sys.argv:
         n.check('noticed that it missed', 'trying again' in said, 1, 0)
     if wide:
@@ -91,6 +100,8 @@ def main():
     print('      stick at', at)
     if at is None:
         n.failures += 1
+    elif drop:
+        n.check('lies on the floor, height of its middle, m', at[2], 0.011, 0.01)
     elif wide:
         n.check('still stands, height of its middle, m', at[2], 0.06, 0.005)
     else:

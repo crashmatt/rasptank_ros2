@@ -8,19 +8,22 @@ For things up to 3 cm wide and 4 to 12 cm high. It drives up like approach_objec
 sees the floor, and lowers the open gripper just in front of the object. It moves it forward around the object, closes
 and lifts. Low things are gripped 2 cm above the floor, with the gripper pointing down. Things that the ultrasonic
 sensor sees are gripped at 5 cm or higher, so that the back of the gripper stays clear of them.
-Then it checks that the object is gone from the floor: with the ultrasonic sensor, or for a low one with the camera,
-AFTER REVERSING ABOUT 10 CM. If it missed, it tries again. Nothing measures the force: it closes 18 mm further than the
-object's width (squeeze:=0.018), as the gripper has slack: with 8 mm, a cardboard box slipped out, and with
-14 mm it slid a little. Ctrl+C stops it where it is.
+Then it REVERSES ABOUT 20 CM and checks with the camera that nothing of the object's colour is on the floor there,
+standing or lying. If the object still stands, it tries again. If it lies there, it gives up.
+Nothing measures the force: it closes 18 mm further than the object's width (squeeze:=0.018), as the gripper has slack:
+with 8 mm, a cardboard box slipped out, and with 14 mm it slid a little. Ctrl+C stops it where it is.
 """
 import math
 import sys
+import time
 
 import rclpy
+from std_msgs.msg import ColorRGBA
 from trajectory_msgs.msg import JointTrajectory
+from visualization_msgs.msg import MarkerArray
 
-from approach_object import ApproachObject, FRONT
-from face_object import PAN_X
+from approach_object import ApproachObject, FRONT, LOWEST_TILT
+from face_object import PAN_X, same_place
 
 # m, from the URDF. Everything is in the arm's own plane: r ahead of the base's axis, z above the floor.
 SHOULDER_Z, UPPER_ARM, RISE = 0.196, 0.120, 0.012
@@ -92,13 +95,44 @@ def plan(near, width, low=False, beyond=0.008, steps=6):
     return None
 
 
+def has_fallen(height, before):
+    """A thing that lies pointing at the camera looks upright, but less high than it stood before. In m, or None."""
+    return None not in (height, before) and height < 0.7 * before
+
+
 class PickUp(ApproachObject):
     def __init__(self):
         super().__init__('pick_up', low=True)
         self.attempts = self.declare_parameter('attempts', 2).value
         self.widest = self.declare_parameter('widest', 0.032).value  # m
         self.squeeze = self.declare_parameter('squeeze', 0.018).value  # m, how much further to close than its width
+        self.alike = []
+        self.create_subscription(MarkerArray, '/objects/alike', self.on_alike, 5)
+        self.ask_alike = self.create_publisher(ColorRGBA, '/objects/look_for', 1)
         self.gripper = self.create_publisher(JointTrajectory, '/gripper_controller/joint_trajectory', 1)
+
+    def left_behind(self, place, patience=4.0):
+        """The nearest thing of the object's colour around place, [] if there is none, None if the camera can't tell."""
+        if self.colour is None:
+            return None
+        self.move(self.tilt, {'camera_tilt_joint': math.radians(LOWEST_TILT)}, 0.6)
+        self.wait(0.7)  # pictures from before are still on their way
+        self.alike, answers, until = [], [], time.monotonic() + patience
+        while time.monotonic() < until and len(answers) < 5:
+            self.ask_alike.publish(self.colour)
+            self.wait(0.1)
+            answers += self.alike
+            self.alike = []
+        answers = answers[1:]  # the first may be for an older picture
+        near = [min((p for p in a if math.dist(p, place) < 0.3), key=lambda p: math.hypot(*p), default=None)
+                for a in answers]
+        there = [p for p in near if p]
+        if not near:
+            return None
+        return there[-1] if 2 * len(there) > len(near) else []
+
+    def on_alike(self, m):
+        self.alike.append([(o.pose.position.x, o.pose.position.y) for o in m.markers])
 
     def arm_to(self, shoulder, wrist, seconds):
         self.move(self.arm, {'shoulder_lift_joint': math.radians(shoulder), 'wrist_flex_joint': math.radians(wrist)},
@@ -148,14 +182,19 @@ class PickUp(ApproachObject):
         self.grip(close_for(self.width, self.squeeze), 1.5)
         self.arm_to(forward[-1][0] + 25, forward[-1][1], 2.0)
         self.carry_up()
-        if self.unseen:
-            there = self.look_at(self.back_off(0.08, place), patience=4.0) is not None
-        else:
-            seen = self.range_now()
-            there = seen is not None and seen < place[0] - FRONT + 0.15  # it may have been pushed ahead
-        if there:
+        seen = None if self.unseen else self.range_now()
+        pushed = seen is not None and seen < place[0] - FRONT + 0.15  # it stands there, perhaps pushed ahead
+        place = self.back_off(0.17, place)
+        found = self.look_at(place, patience=3.0)
+        fallen = found is not None and has_fallen(self.heights.get(same_place(found, self.heights, 0.04)), self.height)
+        if found is not None and not fallen or found is None and pushed:
             return None
-        log.info('lifted it')
+        lies = found if fallen else self.left_behind(place)
+        if lies:
+            log.error(f'it fell over: it lies about {(lies[0] - FRONT) * 100:.0f} cm in front')
+            return False
+        log.info('lifted it' + (", but the camera can't tell if it lies on the floor" if lies is None
+                                else ': the camera sees nothing left on the floor'))
         return True
 
 

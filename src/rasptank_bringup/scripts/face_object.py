@@ -88,6 +88,7 @@ class FaceObject(Node):
         self.tries = param('tries', 5)
         self.seen, self.odom, self.odom_at = [], None, 0.0
         self.widths, self.heights = {}, {}  # m, of the objects in the newest pictures, by place
+        self.colours = {}  # the real ones, as in the markers
         self.create_subscription(MarkerArray, '/objects', self.on_objects, 5)
         self.pan = None
         self.create_subscription(JointState, '/joint_states', self.on_joints, 10)
@@ -102,6 +103,8 @@ class FaceObject(Node):
         self.widths = {**dict(list(self.widths.items())[-50:]), **mine}
         tall = {(o.pose.position.x, o.pose.position.y): o.scale.z for o in m.markers if o.ns != 'object'}
         self.heights = {**dict(list(self.heights.items())[-50:]), **tall}
+        real = {(o.pose.position.x, o.pose.position.y): o.color for o in m.markers if o.color.a > 0.99}
+        self.colours = {**dict(list(self.colours.items())[-50:]), **real}
         self.seen.append(list(mine))
 
     def on_joints(self, m):

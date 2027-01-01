@@ -60,7 +60,7 @@ What has been tested, what is still an estimate, and why things were built this 
 6. Optical flow from the camera, to measure real movement.
 7. Front lighting, away from the lens and with a diffuser: objects in shadow, also in the robot's own, are hard to see.
 8. Start the arm from where it was last parked and move it slowly to the middle, instead of jumping there.
-9. Check with the camera that an object was really picked up: the spot on the floor is empty, or it can be seen in the gripper. Now the distance sensor decides for tall, hard things.
+9. Trying the camera's check after a pick-up on the robot (is anything of the object's colour left on the floor?). It works in the simulation. Seeing the object in the gripper would be surer still.
 
 ## Battery monitor plan
 
