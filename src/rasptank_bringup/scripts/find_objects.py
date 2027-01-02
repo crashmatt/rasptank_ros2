@@ -563,9 +563,12 @@ class FindObjects(Node):
         out = MarkerArray()
         for blob in blobs:
             _, x, y, w, h = blob
-            spot = on_floor(ray(k, d, x + w / 2 - 0.5, min(y + h, bgr.shape[0] - 1) - 0.5), rotation, camera)
-            if spot is not None:
-                out.markers.append(self.marker(stamp, len(out.markers), 'alike', spot, 0.02, 0.02, self.wanted))
+            spot, one, other = (on_floor(ray(k, d, at, min(y + h, bgr.shape[0] - 1) - 0.5), rotation, camera)
+                                for at in (x + w / 2 - 0.5, x, x + w - 1))
+            if spot is not None and one is not None and other is not None:
+                # If its foot is below the picture, this is too far away and too wide, but in the right direction.
+                out.markers.append(self.marker(stamp, len(out.markers), 'alike', spot,
+                                               float(np.linalg.norm(one - other)), 0.02, self.wanted))
         self.alike.publish(out)
 
     def on_map(self, spots):

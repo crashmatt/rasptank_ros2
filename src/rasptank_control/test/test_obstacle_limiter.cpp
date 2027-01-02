@@ -161,5 +161,5 @@ TEST(ObstacleLimiter, ApproachingDrivesOnALittleFurther)
     };
   EXPECT_GT(left_over(false), 0.25);
   EXPECT_GT(left_over(true), 0.10);
-  EXPECT_LT(left_over(true), left_over(false) - 0.04);
+  EXPECT_LT(left_over(true), left_over(false) - 0.02);
 }

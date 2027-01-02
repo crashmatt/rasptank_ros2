@@ -47,7 +47,7 @@
   <xacro:property name="pad_length" value="0.035"/>
 
   <!-- The camera turns with the arm's base. From the base's axis: -->
-  <xacro:property name="camera_tilt_x" value="0.027"/>
+  <xacro:property name="camera_tilt_x" value="0.022"/>  <!-- its hinge, 25 mm behind the lens as measured -->
   <xacro:property name="camera_lens_x" value="0.047"/>
   <xacro:property name="camera_offset_y" value="-0.012"/>  <!-- to the right -->
   <xacro:property name="camera_height" value="0.185"/>

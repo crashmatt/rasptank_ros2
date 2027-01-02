@@ -65,3 +65,20 @@ def test_nothing_touches_the_object_or_the_tracks_on_the_way(ahead, low):
 def test_a_lying_thing_looks_less_high():
     assert pu.has_fallen(0.055, 0.12) and not pu.has_fallen(0.11, 0.12)
     assert not pu.has_fallen(None, 0.12) and not pu.has_fallen(0.05, None)
+
+
+def test_backs_up_when_too_close():
+    from types import SimpleNamespace as Fake
+    moves = []
+
+    def back_off(metres, place):
+        moves.append(metres)
+        return place[0] + metres, place[1]
+    robot = Fake(width=0.024, is_low=False, unseen=False, back_off=back_off, range_now=lambda: None,
+                 check_side=lambda place: place, swing=lambda angle: True,
+                 get_logger=lambda: Fake(info=lambda text: None))
+    place, way = pu.PickUp.plan_from(robot, (pu.FRONT + 0.045, 0.0))
+    assert way and moves == [0.02]
+    moves.clear()
+    assert pu.PickUp.plan_from(robot, (pu.FRONT + 0.07, 0.0))[1] and not moves
+    assert pu.PickUp.plan_from(robot, (pu.FRONT + 0.20, 0.0))[1] is None and not moves  # too far: that wouldn't help

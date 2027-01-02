@@ -106,3 +106,22 @@ def test_place_after_a_drive():
     for yaw in (0.0, 2.0):  # whatever the heading was
         end = (0.4 * math.cos(yaw + 0.1) + 3, 0.4 * math.sin(yaw + 0.1))  # the odometry is short
         assert ao.after_drive(far, yaw, (3, 0), end, 0.5, 0.1) == pytest.approx((0.5, 0.0), abs=1e-6)
+
+
+def test_a_stronger_push_does_not_go_far_past():
+    # On the real floor three pushes hardly moved it, and the next one of 0.30 s went 6.6 cm with 4.4 cm to go.
+    assert ao.push_seconds(0.044, 0.1, 1.5) * ao.REAL_TRAVEL <= 0.044 + 0.0101
+    assert ao.push_seconds(0.044, 0.1, 4.0) == ao.PUSH_TIME  # but it mustn't stay stuck
+
+
+def test_side_by_its_colour():
+    place = (ao.FRONT + 0.10, 0.01)  # really 2 cm to the right
+    far = 2.0  # its foot is below the picture: the lowest row that shows it meets the floor twice as far away
+    spot = (ao.LENS_X + far * (place[0] - ao.LENS_X), ao.LENS_Y + far * (-0.02 - ao.LENS_Y), far * 0.024)
+    strip = (0.9, 0.0, 0.8)  # something wide of a similar colour behind it
+    assert ao.side_at([strip, spot], place, 0.024) == pytest.approx(-0.02)
+    assert ao.side_at([strip], place, 0.024) is None
+    x, y = ao.lens_at(0.2)  # the camera moves to the left with the arm's base
+    turned = (x + far * (place[0] - x), y + far * (-0.02 - y), far * 0.024)
+    assert y > ao.LENS_Y + 0.008 and ao.side_at([turned], place, 0.024, 0.2) == pytest.approx(-0.02)
+    assert ao.side_at([spot], (place[0], 0.05), 0.024) is None  # something else

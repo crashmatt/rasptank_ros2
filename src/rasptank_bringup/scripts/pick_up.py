@@ -18,12 +18,10 @@ import sys
 import time
 
 import rclpy
-from std_msgs.msg import ColorRGBA
 from trajectory_msgs.msg import JointTrajectory
-from visualization_msgs.msg import MarkerArray
 
 from approach_object import ApproachObject, FRONT, LOWEST_TILT
-from face_object import PAN_X, same_place
+from face_object import PAN_X, pan_to, same_place
 
 # m, from the URDF. Everything is in the arm's own plane: r ahead of the base's axis, z above the floor.
 SHOULDER_Z, UPPER_ARM, RISE = 0.196, 0.120, 0.012
@@ -106,9 +104,6 @@ class PickUp(ApproachObject):
         self.attempts = self.declare_parameter('attempts', 2).value
         self.widest = self.declare_parameter('widest', 0.032).value  # m
         self.squeeze = self.declare_parameter('squeeze', 0.018).value  # m, how much further to close than its width
-        self.alike = []
-        self.create_subscription(MarkerArray, '/objects/alike', self.on_alike, 5)
-        self.ask_alike = self.create_publisher(ColorRGBA, '/objects/look_for', 1)
         self.gripper = self.create_publisher(JointTrajectory, '/gripper_controller/joint_trajectory', 1)
 
     def left_behind(self, place, patience=4.0):
@@ -121,7 +116,7 @@ class PickUp(ApproachObject):
         while time.monotonic() < until and len(answers) < 5:
             self.ask_alike.publish(self.colour)
             self.wait(0.1)
-            answers += self.alike
+            answers += [[spot[:2] for spot in spots] for _, spots in self.alike]
             self.alike = []
         answers = answers[1:]  # the first may be for an older picture
         near = [min((p for p in a if math.dist(p, place) < 0.3), key=lambda p: math.hypot(*p), default=None)
@@ -131,8 +126,22 @@ class PickUp(ApproachObject):
             return None
         return there[-1] if 2 * len(there) > len(near) else []
 
-    def on_alike(self, m):
-        self.alike.append([(o.pose.position.x, o.pose.position.y) for o in m.markers])
+    def plan_from(self, place):
+        """(place, plan), after backing up a little if it stands too close for the arm. The plan can be None."""
+        for tries in range(3):
+            near = math.hypot(place[0] - PAN_X, place[1])
+            way = plan(near, self.width, self.is_low)
+            if way or tries == 2 or not plan(near + 0.03, self.width, self.is_low):
+                break
+            self.get_logger().info(f'{(place[0] - FRONT) * 100:.1f} cm in front is too close: backing up a little')
+            place = self.back_off(0.02, place)
+            seen = self.range_now()
+            if not self.unseen and seen is not None and abs(seen + FRONT - place[0]) < 0.05:
+                place = (seen + FRONT, place[1])
+            place = self.check_side(place)
+            if not self.swing(max(min(pan_to(place), 0.95), -0.95)):
+                return place, None
+        return place, way
 
     def arm_to(self, shoulder, wrist, seconds):
         self.move(self.arm, {'shoulder_lift_joint': math.radians(shoulder), 'wrist_flex_joint': math.radians(wrist)},
@@ -165,10 +174,9 @@ class PickUp(ApproachObject):
         if self.width > self.widest:
             log.error(f'{self.width * 1000:.0f} mm wide is too much for the gripper')
             return False
-        near = math.hypot(place[0] - PAN_X, place[1])
-        way = plan(near, self.width, self.is_low)
+        place, way = self.plan_from(place)
         if way is None:
-            log.error(f'{(near + PAN_X - FRONT) * 100:.1f} cm in front is out of reach')
+            log.error(f'{(place[0] - FRONT) * 100:.1f} cm in front is out of reach')
             return False
         down, forward = way
         log.info(f'{self.width * 1000:.0f} mm wide: lowering the gripper')

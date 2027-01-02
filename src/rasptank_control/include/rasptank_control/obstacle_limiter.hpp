@@ -21,7 +21,7 @@ struct ObstacleLimits
   double speed_ratio = 1.2;     // real speed / commanded speed, until it has been measured
   double max_speed_ratio = 1.8;
   double min_approach = 0.05;   // m, the least distance that approach() can ask for
-  double approach_stop = 0.18;  // m, while approaching: closer than this only in pushes
+  double approach_stop = 0.22;  // m, while approaching: closer than this only in pushes
   double push_time = 0.15;      // s, the longest push while approaching
   double push_travel = 0.45;    // m that the robot moves for each second of a push, rolling out included
   double push_rest = 0.8;       // s without driving forwards before each push, to roll out and measure again

@@ -20,14 +20,16 @@ import time
 import rclpy
 from rclpy.duration import Duration
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from rclpy.time import Time
 from sensor_msgs.msg import Range
-from std_msgs.msg import Bool, Float32
+from std_msgs.msg import Bool, ColorRGBA, Float32
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+from visualization_msgs.msg import MarkerArray
 
-from face_object import FaceObject, pan_to, same_place, turned, wrap
+from face_object import FaceObject, PAN_X, pan_to, same_place, turned, wrap
 
 FRONT = 0.089  # m, the ultrasonic sensor ahead of base_footprint
-LENS_X, LENS_Z = 0.072, 0.185
+LENS_X, LENS_Y, LENS_Z = 0.072, -0.012, 0.185
 # m in front. Any closer, the object's foot is below the picture. Wider than the longest push, as that could skip it.
 LAST_LOOK = 0.165, 0.31
 START_TILT = math.radians(-15)  # sees the floor from 25 cm in front up to the horizon
@@ -38,6 +40,7 @@ TURN_TIME = 0.15  # s, the push for which PUSH_TURN was measured
 # What a push does: at first as in the simulation, then learned from each push. The real robot on a wooden floor
 # moved 0.2 m/s times its length instead of 0.45, and turned 0.1 s times the commanded rate instead of 0.45.
 PUSH_TRAVEL, PUSH_TURN = 0.45, 0.45
+REAL_TRAVEL = 0.22  # m/s, what a push does on the real floor once it gets going. Shorter ones may not move it at all
 
 
 def learned(old, new, low, high):
@@ -66,9 +69,11 @@ def push_rate(aim, twist, turn):
 
 def push_seconds(left, travel, boost=1.0):
     """How long to push with this much left to go (m). At first at most half of it, as a push can go further than
-    expected. boost: more, after pushes that didn't move it."""
+    expected. boost: more, after pushes that didn't move it. Those say nothing about how far one goes that does get
+    going, so it stays short enough not to go past by more than about 1 cm, unless several in a row did nothing."""
     seconds = left / travel if left < 0.05 else max(left / 2, 0.05) / travel
-    return max(min(PUSH_TIME, seconds * boost), 0.06)
+    most = (left + 0.01) / REAL_TRAVEL * max(boost / 2, 1.0)
+    return max(min(PUSH_TIME, seconds * boost, most), 0.06)
 
 
 def is_it(seen, before, after, seconds):
@@ -94,6 +99,26 @@ def after_drive(place, yaw, begin, end, gone, angle):
 def in_beam(place, width=0.02, half_angle=6.0):
     """Whether the ultrasonic sensor should see something here: its beam is narrow."""
     return abs(place[1]) < (place[0] - FRONT) * math.tan(math.radians(half_angle)) + width / 2
+
+
+def lens_at(pan):
+    """(x, y) of the lens, which turns with the arm's base."""
+    ahead = LENS_X - PAN_X
+    return (PAN_X + ahead * math.cos(pan) - LENS_Y * math.sin(pan), ahead * math.sin(pan) + LENS_Y * math.cos(pan))
+
+
+def side_at(spots, place, width, pan=0.0, most=0.04):
+    """How far to the left a thing of known distance and width is, from patches of its colour: [(x, y, width)] on the floor
+    behind it, as its foot can be below the picture. None if none of them fits."""
+    found, (lens_x, lens_y) = [], lens_at(pan)
+    for x, y, wide in spots:
+        if x <= lens_x + 0.02:
+            continue
+        nearer = (place[0] - lens_x) / (x - lens_x)
+        side = lens_y + (y - lens_y) * nearer
+        if abs(side - place[1]) < most and 0.5 * width - 0.005 < wide * nearer < 1.6 * width + 0.01:
+            found.append(side)
+    return min(found, key=lambda s: abs(s - place[1]), default=None)
 
 
 def is_askew(place, limit=5.0):
@@ -130,10 +155,13 @@ class ApproachObject(FaceObject):
         self.halted_at = self.settled_at = 0.0
         self.width = self.height = None  # m, from the last look
         self.colour = None
+        self.alike, self.no_side = [], 0  # patches of its colour, and how often they didn't help
         self.twist = 0.0  # radians that a push turns it by itself
         self.push_travel, self.push_turn = PUSH_TRAVEL, PUSH_TURN
         self.travels = [PUSH_TRAVEL]
         self.create_subscription(Range, '/ultrasonic/range', self.on_range, qos_profile_sensor_data)
+        self.create_subscription(MarkerArray, '/objects/alike', self.on_alike, 5)
+        self.ask_alike = self.create_publisher(ColorRGBA, '/objects/look_for', 1)
         self.held = False  # by obstacle_stop
         self.create_subscription(Bool, '/drive/obstacle', self.on_held,
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -142,6 +170,10 @@ class ApproachObject(FaceObject):
 
     def on_range(self, m):
         self.ranges = self.ranges[-4:] + [m.range]
+
+    def on_alike(self, m):
+        taken = Time.from_msg(m.markers[0].header.stamp).nanoseconds * 1e-9 if m.markers else 0.0
+        self.alike.append((taken, [(o.pose.position.x, o.pose.position.y, o.scale.x) for o in m.markers]))
 
     def on_held(self, m):
         self.held = m.data
@@ -200,6 +232,30 @@ class ApproachObject(FaceObject):
     def look_at(self, place, patience=8.0, reach=0.15):
         self.aim_camera(tilt_for(place), 0.6)
         return self.look(place, patience, reach)
+
+    def check_side(self, place, patience=1.5):
+        """Too close for the camera to see its foot, but by its colour it still sees the direction. Returns the place with
+        what two pictures say about its side, or unchanged."""
+        if self.colour is None or self.width is None or self.no_side >= 2:
+            return place
+        self.aim_camera(tilt_for(place), 0.3)
+        begin = self.get_clock().now().nanoseconds * 1e-9
+        self.alike, sides, until = [], [], time.monotonic() + patience
+        while time.monotonic() < until:
+            self.ask_alike.publish(self.colour)
+            self.wait(0.05)
+            while self.alike:
+                taken, spots = self.alike.pop(0)
+                side = side_at(spots, place, self.width, self.pan) if taken >= begin else None
+                if side is not None:
+                    sides = sides[-1:] + [side]
+            if len(sides) == 2 and abs(sides[0] - sides[1]) < 0.008:
+                self.no_side = 0
+                self.get_logger().debug(f'by its colour {sum(sides) * 50:+.1f} cm to the left, not {place[1] * 100:+.1f}')
+                return place[0], sum(sides) / 2
+        self.no_side += 1
+        self.get_logger().debug('its colour does not show the side')
+        return place
 
     def aim_camera(self, tilt, seconds):
         if abs(self.joints.get('camera_tilt_joint', math.inf) - tilt) > math.radians(1):
@@ -341,10 +397,13 @@ class ApproachObject(FaceObject):
             place = self.drive_close(place, seen) if seen is not None else self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place)
             expected, near = place, self.range_now() if seen is not None else None
             sure = near is not None and abs(near - (place[0] - FRONT)) < 0.03 and in_beam(place)
-            place = self.look_at(place, patience=3.0 if sure else 8.0, reach=0.1 if sure else 0.25)
+            if sure and near < LAST_LOOK[0]:  # its foot is below the picture
+                place = None
+            else:
+                place = self.look_at(place, patience=3.0 if sure else 8.0, reach=0.1 if sure else 0.25)
             if place is None and sure:  # up close the camera can fail, in the robot's own shadow for example
                 log.info(f'going on by the ultrasonic sensor: {near * 100:.0f} cm')
-                place, seen = (near + FRONT, expected[1]), near
+                place, seen = self.check_side((near + FRONT, expected[1])), near
                 break
             if place is None:
                 log.error('lost it')
@@ -424,6 +483,8 @@ class ApproachObject(FaceObject):
                     return None
                 behind, moved, blind, boost = self.range_now(), [], False, 1.0
                 continue
+            if again is None and ahead <= LAST_LOOK[0] + 0.01:
+                place = self.check_side(place)
             blind = again is None and seen is None
             log.info(f'{(place[0] - FRONT) * 100:.1f} cm left, {place[1] * 100:+.1f} cm to the left, by '
                      + ('the ultrasonic sensor' if seen is not None else ('the distance behind it' if rolled is not None else 'reckoning') if blind else 'the camera'))
