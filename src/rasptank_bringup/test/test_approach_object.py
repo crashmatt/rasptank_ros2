@@ -98,3 +98,11 @@ def test_rests_as_long_as_the_obstacle_stop_wants():
     config = yaml.safe_load((Path(__file__).parents[1] / 'config' / 'obstacle_stop.yaml').read_text())
     assert ao.REST > config['obstacle_stop']['ros__parameters']['push_rest']
     assert ao.PUSH_TIME <= config['obstacle_stop']['ros__parameters']['push_time']
+
+
+def test_place_after_a_drive():
+    # Turned 0.1 rad to the left at once, then drove 0.5 m: it is straight ahead now.
+    far = (1.0 * math.cos(0.1), 1.0 * math.sin(0.1))
+    for yaw in (0.0, 2.0):  # whatever the heading was
+        end = (0.4 * math.cos(yaw + 0.1) + 3, 0.4 * math.sin(yaw + 0.1))  # the odometry is short
+        assert ao.after_drive(far, yaw, (3, 0), end, 0.5, 0.1) == pytest.approx((0.5, 0.0), abs=1e-6)

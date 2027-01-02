@@ -84,6 +84,13 @@ def is_still(turns, ranges, turn=math.radians(0.25), move=0.008):
     return max(abs(wrap(a - turns[-1])) for a in turns) < turn and max(ranges[-3:]) - min(ranges[-3:]) < move
 
 
+def after_drive(place, yaw, begin, end, gone, angle):
+    """Where a place is seen after driving from begin to end, as the odometry says, which started with heading yaw. gone is
+    the real distance, angle how far the robot turned."""
+    way = math.atan2(end[1] - begin[1], end[0] - begin[0]) - yaw
+    return turned((place[0] - gone * math.cos(way), place[1] - gone * math.sin(way)), angle)
+
+
 def in_beam(place, width=0.02, half_angle=6.0):
     """Whether the ultrasonic sensor should see something here: its beam is narrow."""
     return abs(place[1]) < (place[0] - FRONT) * math.tan(math.radians(half_angle)) + width / 2
@@ -250,7 +257,7 @@ class ApproachObject(FaceObject):
                                 f'sensor {seen:.2f} to {left}' + (', lost it' if lost else ''))
         if left is not None and left < seen - 0.5 * gone:  # more exact than the odometry
             gone = seen - left
-        return turned((seen + FRONT - gone * math.cos(angle / 2), place[1] - gone * math.sin(angle / 2)), angle)
+        return after_drive((seen + FRONT, place[1]), yaw, at, self.x, gone, angle)
 
     def push(self, seconds, aim):
         """One push, at most this long, turning a little towards aim (radians to the left) and against the twist
@@ -332,7 +339,13 @@ class ApproachObject(FaceObject):
                 break
             # Without the sensor only in stages: the tracks can roll a third further or shorter than the odometry says.
             place = self.drive_close(place, seen) if seen is not None else self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place)
-            place = self.look_at(place, reach=0.25)
+            expected, near = place, self.range_now() if seen is not None else None
+            sure = near is not None and abs(near - (place[0] - FRONT)) < 0.03 and in_beam(place)
+            place = self.look_at(place, patience=3.0 if sure else 8.0, reach=0.1 if sure else 0.25)
+            if place is None and sure:  # up close the camera can fail, in the robot's own shadow for example
+                log.info(f'going on by the ultrasonic sensor: {near * 100:.0f} cm')
+                place, seen = (near + FRONT, expected[1]), near
+                break
             if place is None:
                 log.error('lost it')
                 return None
@@ -353,7 +366,17 @@ class ApproachObject(FaceObject):
         for _ in range(self.pushes):
             ahead = place[0] - FRONT
             if ahead <= distance + 0.015:
-                break
+                if not blind or self.unseen or not again_from_afar:
+                    break
+                # Only reckoned, and the gripper needs it within a centimetre.
+                again_from_afar -= 1
+                log.info('not sure of the last push: backing up to look again')
+                place = self.look_at(self.back_off(0.12, place), patience=4.0, reach=0.2)
+                if place is None:
+                    log.error('lost it: stopping here')
+                    return None
+                behind, moved, blind, boost = self.range_now(), [], False, 1.0
+                continue
             # One more look from as near as possible, so that little is left to reckoning.
             goal = LAST_LOOK[0] + 0.01 if self.unseen and ahead > LAST_LOOK[0] + 0.03 else distance
             seconds = push_seconds(ahead - goal, self.push_travel, boost)

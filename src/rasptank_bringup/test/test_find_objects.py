@@ -249,3 +249,16 @@ def test_the_colour_of_a_blob():
     img = np.full((480, 640, 3), (75, 165, 205), np.uint8)
     cv2.rectangle(img, (300, 200), (330, 300), (150, 70, 20), -1)
     assert np.allclose(fo.colour_of(img, ('narrow', 300, 200, 31, 101)), (150, 70, 20))
+
+
+def test_up_close_the_floor_beside_it_looks_different():
+    # As the real robot saw a box from 18 cm: the floor just right of it had another tint, without a clear edge.
+    floor = np.full((480, 640, 3), (30, 90, 140), np.float32)
+    fade = np.clip((468 - np.arange(640)) / 60, 0, 1) * (np.arange(640) > 400)
+    floor += fade[None, :, None] * np.float32([-20, -50, -56])
+    floor[150:425, 350:408] = (140, 80, 20)
+    im = np.clip(cv2.GaussianBlur(floor, (0, 0), 1.2), 0, 255).astype(np.uint8)
+    found = fo.find_narrow(im, np.linspace(0.55, 0.24, 480), 604)
+    assert len(found) == 1
+    _, x, y, w, h = found[0]
+    assert abs(x - 350) <= 4 and abs(w - 58) <= 6 and abs(y + h - 425) <= 4

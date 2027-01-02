@@ -297,9 +297,20 @@ def stands_out(bgr, distance, focal, widest=0.09, shrink=2):
 
 
 def find_narrow(bgr, distance, focal, shrink=2):
-    """Upright patches that stand out with sharp sides: [('narrow', x, y, w, h)] in pixels."""
+    """Upright patches that stand out with sharp sides: [('narrow', x, y, w, h)] in pixels. Then again with only what
+    stands out more: up close, the floor beside a thing can look a little different and would be taken for a part of it."""
     clear, lab = stands_out(bgr, distance, focal, shrink=shrink)
-    mask = cv2.morphologyEx((clear > 1).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8))
+    out = upright(clear > 1, lab, shrink)
+    for blob in upright(clear > 2.5, lab, shrink):
+        _, x, _, w, _ = blob
+        if all(x >= a + b or a >= x + w for _, a, _, b, _ in out):
+            out.append(blob)
+    return out
+
+
+def upright(mask, lab, shrink):
+    """The patches of this mask that are upright and have sharp sides."""
+    mask = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     count, label, stats, _ = cv2.connectedComponentsWithStats(mask)
     height, width = mask.shape
