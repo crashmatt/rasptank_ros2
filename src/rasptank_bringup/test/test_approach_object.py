@@ -141,3 +141,10 @@ def test_what_stands_behind_a_soft_thing_does_not_confirm_it():
         assert ao.confirms(sensor, camera)  # as measured, most of them on the robot
     for camera, sensor in ((0.52, 0.58), (0.19, 0.25), (0.52, 1.86), (0.52, 0.30)):
         assert not ao.confirms(sensor, camera)
+
+
+def test_notices_when_a_track_does_not_follow():
+    r = math.radians
+    assert ao.off_course(r(25), r(-4)) and ao.off_course(r(-16), r(4))  # the right track of the robot stood still once
+    assert ao.off_course(r(-12.1), r(-6.6)) and ao.off_course(r(-20.6), r(13))  # blocked in the simulation
+    assert not ao.off_course(r(-13), r(-13)) and not ao.off_course(r(4.8), r(0))  # setting off askew, and usual errors

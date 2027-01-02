@@ -100,6 +100,12 @@ def is_still(turns, ranges, turn=math.radians(0.25), move=0.008):
     return max(abs(wrap(a - turns[-1])) for a in turns) < turn and max(ranges[-3:]) - min(ranges[-3:]) < move
 
 
+def off_course(error, at_first):
+    """Whether it points too far from its aim, in radians: then a track isn't following. It may set off askew, but the
+    steering should make that smaller."""
+    return abs(error) > max(math.radians(10), abs(at_first) + math.radians(3))
+
+
 def after_drive(place, yaw, begin, end, gone, angle):
     """Where a place is seen after driving from begin to end, as the odometry says, which started with heading yaw. gone is
     the real distance, angle how far the robot turned."""
@@ -173,6 +179,7 @@ class ApproachObject(FaceObject):
         self.create_subscription(Range, '/ultrasonic/range', self.on_range, qos_profile_sensor_data)
         self.create_subscription(MarkerArray, '/objects/alike', self.on_alike, 5)
         self.ask_alike = self.create_publisher(ColorRGBA, '/objects/look_for', 1)
+        self.astray = False  # the last drive went off course
         self.held = False  # by obstacle_stop
         self.create_subscription(Bool, '/drive/obstacle', self.on_held,
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -277,13 +284,14 @@ class ApproachObject(FaceObject):
         Returns where the place should be seen now."""
         begin, at, yaw = time.monotonic(), self.x, self.odom
         aim = yaw + math.atan2(place[1], place[0])
-        moved_at, last = begin, at
+        moved_at, last, self.astray = begin, at, False
         try:
             while time.monotonic() < begin + 2 + 2 * metres / self.drive_speed:
                 self.send_forward(self.drive_speed, max(min(2.5 * wrap(aim - self.odom), 0.6), -0.6))
                 self.wait(0.04)
                 now = time.monotonic()
-                if now - self.odom_at > 0.5 or math.dist(self.x, at) >= metres:
+                self.astray = off_course(wrap(aim - self.odom), wrap(aim - yaw))
+                if now - self.odom_at > 0.5 or math.dist(self.x, at) >= metres or self.astray:
                     break
                 if math.dist(self.x, last) > 0.005:
                     moved_at, last = now, self.x
@@ -293,6 +301,8 @@ class ApproachObject(FaceObject):
             self.halt()
         self.settle()
         gone, angle = 1.2 * math.dist(self.x, at), wrap(self.odom - yaw)
+        self.astray = self.astray or off_course(wrap(aim - self.odom), wrap(aim - yaw))  # it turns on while it rolls out
+        self.get_logger().debug(f'drove about {gone * 100:.0f} cm, heading {math.degrees(wrap(self.odom - aim)):+.1f} off')
         return turned((place[0] - gone * math.cos(angle / 2), place[1] - gone * math.sin(angle / 2)), angle)
 
     def drive_close(self, place, seen):
@@ -300,7 +310,7 @@ class ApproachObject(FaceObject):
         Stops if the sensor loses it. seen: the distance now. Returns where the place should be seen afterwards."""
         begin, at, yaw = time.monotonic(), self.x, self.odom
         aim = yaw + math.atan2(place[1], place[0])
-        moved_at, last, lost = begin, at, False
+        moved_at, last, lost, self.astray = begin, at, False, False
         self.held = False  # what it said before this drive doesn't count
         try:
             while time.monotonic() < begin + 2 + 2 * seen / self.drive_speed:
@@ -309,7 +319,8 @@ class ApproachObject(FaceObject):
                 self.wait(0.04)
                 now, gone = time.monotonic(), math.dist(self.x, at)
                 lost = self.ranges and min(self.ranges[-3:]) > seen - 0.7 * gone + 0.1
-                if now - self.odom_at > 0.5 or gone >= seen or lost or self.held:
+                self.astray = off_course(wrap(aim - self.odom), wrap(aim - yaw))
+                if now - self.odom_at > 0.5 or gone >= seen or lost or self.held or self.astray:
                     break
                 if math.dist(self.x, last) > 0.005:
                     moved_at, last = now, self.x
@@ -319,6 +330,7 @@ class ApproachObject(FaceObject):
             self.halt()
         self.settle()
         gone, angle = 1.2 * math.dist(self.x, at), wrap(self.odom - yaw)
+        self.astray = self.astray or off_course(wrap(aim - self.odom), wrap(aim - yaw))  # it turns on while it rolls out
         left = self.range_now()
         self.get_logger().debug(f'drove {gone * 100:.0f} cm, heading {math.degrees(wrap(self.odom - aim)):+.1f} off, '
                                 f'sensor {seen:.2f} to {left}' + (', lost it' if lost else ''))
@@ -382,7 +394,7 @@ class ApproachObject(FaceObject):
         place = self.start()
         if place is None:
             return None
-        confirmed = False
+        confirmed, astray = False, 0
         for _ in range(8):
             if self.low and math.hypot(*place) - FRONT < 0.42:
                 # Turning during the last pushes would change the distance behind it, which measures them.
@@ -406,6 +418,12 @@ class ApproachObject(FaceObject):
                 break
             # Without the sensor only in stages: the tracks can roll a third further or shorter than the odometry says.
             place = self.drive_close(place, seen) if seen is not None else self.drive(stage(ahead) if ahead > 0.45 else (ahead - 0.24) / 1.4, place)
+            astray += self.astray
+            if self.astray:
+                log.info("it went off course: a track didn't follow")
+                if astray >= 2:
+                    log.error('off course again: is a track blocked?')
+                    return None
             expected, near = place, self.range_now() if seen is not None else None
             sure = near is not None and abs(near - (place[0] - FRONT)) < 0.03 and in_beam(place)
             if sure and near < LAST_LOOK[0]:  # its foot is below the picture
