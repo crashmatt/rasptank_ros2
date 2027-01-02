@@ -134,3 +134,10 @@ def test_pushes_long_enough_to_get_going():
     for left in (0.016, 0.03, 0.05, 0.1):  # never nearer than the arm can work, if it goes as far as usual
         assert left - ao.REAL_TRAVEL * ao.push_seconds(left, 0.1, 2.0, ao.SPARE) >= -ao.SPARE - 1e-9
     assert ao.push_seconds(0.032, 0.45) < 0.15  # exact where there is nothing to spare
+
+
+def test_what_stands_behind_a_soft_thing_does_not_confirm_it():
+    for camera, sensor in ((0.52, 0.52), (0.63, 0.65), (0.62, 0.65), (0.18, 0.185), (0.30, 0.28)):
+        assert ao.confirms(sensor, camera)  # as measured, most of them on the robot
+    for camera, sensor in ((0.52, 0.58), (0.19, 0.25), (0.52, 1.86), (0.52, 0.30)):
+        assert not ao.confirms(sensor, camera)

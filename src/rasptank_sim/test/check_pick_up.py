@@ -8,6 +8,8 @@ With --low the stick is only 50 mm high, so the ultrasonic sensor looks over it.
 With --moved somebody moves the stick 8 cm aside while the gripper comes down, so it has to try again. (After 5 cm the
 open gripper still knocks it over.)
 With --drop the lifted stick is put flat on the floor, and pick_up.py has to notice.
+With --soft the ultrasonic sensor doesn't see the stick, as with a sponge. With --block:=0.10 something hard stands that
+many metres behind it.
 With --wide the stick is 45 mm wide, which pick_up.py has to refuse.
 """
 import math
@@ -26,14 +28,21 @@ def gz(what, kind, request):
                     'gz.msgs.Boolean', '--timeout', '3000', '--req', request], capture_output=True, timeout=20)
 
 
-def stick(x, y, w, h=0.12, mass=0.03):
+def stick(x, y, w, h=0.12, mass=0.03, soft=False):
     box = f'<geometry><box><size>{w} {w} {h}</size></box></geometry>'
     side, up = mass * (w * w + h * h) / 12, mass * w * w / 6
     return (f"<sdf version='1.9'><model name='stick'><pose>{x} {y} {h / 2} 0 0 0</pose><link name='link'><inertial>"
             f'<mass>{mass}</mass><inertia><ixx>{side}</ixx><iyy>{side}</iyy><izz>{up}</izz></inertia></inertial>'
             f"<collision name='c'>{box}<surface><friction><ode><mu>1</mu><mu2>1</mu2></ode></friction></surface>"
-            f"</collision><visual name='v'>{box}<material><ambient>0.05 0.6 0.1 1</ambient>"
+            f"</collision><visual name='v'>{'<visibility_flags>8</visibility_flags>' if soft else ''}{box}<material><ambient>0.05 0.6 0.1 1</ambient>"
             '<diffuse>0.05 0.6 0.1 1</diffuse></material></visual></link></model></sdf>')
+
+
+def block(x, y):
+    box = '<geometry><box><size>0.05 0.25 0.15</size></box></geometry>'
+    return (f"<sdf version='1.9'><model name='block'><static>true</static><pose>{x} {y} 0.075 0 0 0</pose>"
+            f"<link name='link'><collision name='c'>{box}</collision><visual name='v'>{box}<material>"
+            '<ambient>0.4 0.4 0.4 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material></visual></link></model></sdf>')
 
 
 def stick_place():
@@ -53,7 +62,7 @@ def seen_from(n, at, width):
 def main():
     rclpy.init()
     # Parameters for the program. This gripper has no slack: closing as far as on the robot pushes the stick out.
-    extra = [q for a in ['squeeze:=0.014'] + sys.argv[1:] if ':=' in a for q in ('-p', a)]
+    extra = [q for a in ['squeeze:=0.014'] + sys.argv[1:] if ':=' in a and a[0] != '-' for q in ('-p', a)]
     n = Checker()
     until = time.monotonic() + 40
     while '/odometry/filtered' not in n.last or '/imu/gyro_bias' not in n.last or not n.cmd.get_subscription_count():
@@ -65,7 +74,9 @@ def main():
     high = 0.05 if '--low' in sys.argv else 0.12
     for box in ('red_box', 'green_box', 'blue_box', 'black_box'):
         gz('remove', 'Entity', f'name: "{box}" type: MODEL')
-    gz('create', 'EntityFactory', f'sdf: "{stick(0.62, -0.06, 0.045 if wide else 0.022, high)}"')
+    gz('create', 'EntityFactory', f'sdf: "{stick(0.62, -0.06, 0.045 if wide else 0.022, high, soft="--soft" in sys.argv)}"')
+    for gap in [float(a.split(':=')[1]) for a in sys.argv if a.startswith('--block:=')]:
+        gz('create', 'EntityFactory', f'sdf: "{block(0.62 + 0.011 + gap + 0.025, -0.06)}"')
     n.run(3.0)
     if '--turned' in sys.argv:  # start from another direction: about 20 degrees to the right
         turn_right(n)

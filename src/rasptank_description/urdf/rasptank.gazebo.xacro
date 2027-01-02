@@ -67,6 +67,7 @@
           <horizontal><samples>15</samples><min_angle>-0.13</min_angle><max_angle>0.13</max_angle></horizontal>
         </scan>
         <range><min>0.02</min><max>4.0</max></range>
+        <visibility_mask>4294967287</visibility_mask>  <!-- all but 8: soft things, which the real sensor does not hear -->
         <noise><type>gaussian</type><mean>0</mean><stddev>0.003</stddev></noise>
       </lidar>
     </sensor>

@@ -197,9 +197,11 @@ class PickUp(ApproachObject):
         height = self.heights.get(same_place(found, self.heights, 0.04)) if found else None
         fallen = has_fallen(height, self.height)
         log.debug(f'found {found}, height {height}, before {self.height}, sensor {seen}')
-        if found is not None and not fallen or found is None and pushed:
+        if found is not None and not fallen:
             return None
         lies = found if fallen else self.left_behind(place)
+        if pushed and not fallen and lies != []:  # otherwise the sensor sees something else that stood behind it
+            return None
         if lies:
             log.error(f'it fell over: it lies about {(lies[0] - FRONT) * 100:.0f} cm in front')
             return False

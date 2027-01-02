@@ -81,6 +81,12 @@ def push_seconds(left, travel, boost=1.0, spare=0.0):
     return max(min(PUSH_TIME, seconds * boost, most), 0.06)
 
 
+def confirms(seen, ahead, agree=0.08):
+    """Whether the ultrasonic sensor sees what the camera sees this far ahead (m). If it says clearly more, it sees something
+    behind a soft thing. The camera is more exact from near."""
+    return -agree - 0.05 * ahead <= seen - ahead <= 0.03 + 0.03 * ahead
+
+
 def is_it(seen, before, after, seconds):
     """Whether the ultrasonic sensor can be seeing the object after a push of this length. Distances in m from the sensor:
     before the push, and the expected one after it. A push can go much further than the last ones did."""
@@ -391,7 +397,7 @@ class ApproachObject(FaceObject):
             if seen is not None and seen < ahead - self.agree - 0.05 * ahead:
                 log.error('something else is in the way')
                 return None
-            if seen is not None and abs(seen - ahead) <= self.agree:
+            if seen is not None and confirms(seen, ahead, self.agree):
                 confirmed = True
             else:
                 seen = None
@@ -456,7 +462,9 @@ class ApproachObject(FaceObject):
             if rolled is not None:
                 place = turned((before_push[0] - rolled, before_push[1]), angle)
                 self.travelled(max(rolled, 0.0), seconds)
-            if seen is not None and is_it(seen, ahead, place[0] - FRONT, seconds):
+            if rolled is not None and not heard:
+                seen = None  # it still sees what is behind the thing
+            elif seen is not None and is_it(seen, ahead, place[0] - FRONT, seconds):
                 place = (seen + FRONT, place[1])
                 self.travelled(ahead - seen, seconds)
                 heard = heard or not self.is_low  # it looks over low things from near
