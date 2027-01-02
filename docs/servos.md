@@ -42,7 +42,7 @@ between 800 and 2200 µs. 126° is the value carried over from `pi_robot`.
 | Wrist | 84% | 106 | 0 |
 | Base rotation | 90% | 113 | -12 µs |
 | Gripper | 100% | 126 | 0 |
-| Camera | 96% | 121 | -167 µs |
+| Camera | 96% | 121 | -137 µs |
 
 - The model agrees with the measured shoulder and wrist angles within about 2°, and the base within about 1°.
 - The pulse never goes outside 800 to 2200 µs, and the angle never outside the joint's limits. The limits are the
@@ -72,8 +72,12 @@ at 103 cm came out at 105 cm.
 
 **On 2026-12-29 the tilt had shifted**, probably because the servo had been pushed against its end of travel: the camera
 looked 5° too high at 0° and 2° too high at -28°. An object 64 cm in front of the tracks, measured with a ruler, gave the
-present values: its foot has to appear at the angle that follows from its distance and the height of the lens. If objects
-seem nearer than they are, check this first.
+present range: its foot has to appear at the angle that follows from its distance and the height of the lens.
+
+**On 2027-01-02 it had shifted again**, after the robot was carried: the camera looked 3° too low. A box 65 cm away seemed
+to be 80 cm away and 12 cm high instead of 10 cm, and the approach refused to drive, as the ultrasonic sensor said 65 cm.
+The offset went from -167 to -137 µs. **If objects seem nearer or farther than they are, check this first**, also after
+carrying the robot. 1° is about 4 cm at this distance.
 
 ## Measuring a joint again
 

@@ -21,7 +21,7 @@ import time
 
 # joint: channel, lowest and highest angle, direction, range in deg from 800 to 2200 us, offset in us.
 # In starting order.
-JOINTS = {'camera': (4, -27, 48, 1, 121, -167), 'gripper': (3, -45, 45, 1, 126, 0),
+JOINTS = {'camera': (4, -27, 48, 1, 121, -137), 'gripper': (3, -45, 45, 1, 126, 0),
           'wrist': (2, -17, 38, -1, 106, 0), 'pan': (0, -55, 55, 1, 113, -12),
           'shoulder': (1, -91, 29, 1, 121, 359)}
 PRESCALE = 121  # 50 Hz
