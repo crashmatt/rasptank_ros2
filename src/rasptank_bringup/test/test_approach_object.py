@@ -125,3 +125,12 @@ def test_side_by_its_colour():
     turned = (x + far * (place[0] - x), y + far * (-0.02 - y), far * 0.024)
     assert y > ao.LENS_Y + 0.008 and ao.side_at([turned], place, 0.024, 0.2) == pytest.approx(-0.02)
     assert ao.side_at([spot], (place[0], 0.05), 0.024) is None  # something else
+
+
+def test_pushes_long_enough_to_get_going():
+    # The real floor: 18.5 and 12.2 cm in front with 9 cm wanted, where pushes of 0.11 to 0.21 s did nothing.
+    for left in (0.095, 0.032):
+        assert ao.USEFUL_PUSH <= ao.push_seconds(left, 0.45, 1.0, ao.SPARE) <= ao.PUSH_TIME
+    for left in (0.016, 0.03, 0.05, 0.1):  # never nearer than the arm can work, if it goes as far as usual
+        assert left - ao.REAL_TRAVEL * ao.push_seconds(left, 0.1, 2.0, ao.SPARE) >= -ao.SPARE - 1e-9
+    assert ao.push_seconds(0.032, 0.45) < 0.15  # exact where there is nothing to spare

@@ -40,7 +40,9 @@ TURN_TIME = 0.15  # s, the push for which PUSH_TURN was measured
 # What a push does: at first as in the simulation, then learned from each push. The real robot on a wooden floor
 # moved 0.2 m/s times its length instead of 0.45, and turned 0.1 s times the commanded rate instead of 0.45.
 PUSH_TRAVEL, PUSH_TURN = 0.45, 0.45
-REAL_TRAVEL = 0.22  # m/s, what a push does on the real floor once it gets going. Shorter ones may not move it at all
+REAL_TRAVEL = 0.22  # m/s, what a push does on the real floor once it gets going
+USEFUL_PUSH = 0.25  # s. On the real floor, pushes of 0.2 s or less hardly moved it
+SPARE = 0.025  # m. The arm can take a tall thing from 9 cm in front, but also from 6.5 cm
 
 
 def learned(old, new, low, high):
@@ -67,12 +69,15 @@ def push_rate(aim, twist, turn):
     return max(min(max(min(aim, 0.06), -0.06) - twist, 0.06), -0.06) / turn
 
 
-def push_seconds(left, travel, boost=1.0):
+def push_seconds(left, travel, boost=1.0, spare=0.0):
     """How long to push with this much left to go (m). At first at most half of it, as a push can go further than
     expected. boost: more, after pushes that didn't move it. Those say nothing about how far one goes that does get
-    going, so it stays short enough not to go past by more than about 1 cm, unless several in a row did nothing."""
+    going, so it stays short enough not to go past by more than about 1 cm, unless several in a row did nothing.
+    spare: how much nearer than wanted (m) is still fine. Then it pushes long enough to get going, if there is room."""
     seconds = left / travel if left < 0.05 else max(left / 2, 0.05) / travel
-    most = (left + 0.01) / REAL_TRAVEL * max(boost / 2, 1.0)
+    if spare and left + spare >= USEFUL_PUSH * REAL_TRAVEL:
+        seconds = max(seconds, USEFUL_PUSH)
+    most = (left + max(spare, 0.01)) / REAL_TRAVEL * max(boost / 2, 1.0)
     return max(min(PUSH_TIME, seconds * boost, most), 0.06)
 
 
@@ -421,11 +426,12 @@ class ApproachObject(FaceObject):
         if seen is not None:  # more exact than the camera, and the pushes are measured with it
             place = (seen + FRONT, place[1])
         blind, moved, again_from_afar, boost = False, [], 2, 1.0
+        heard = False  # by the ultrasonic sensor during the pushes, even if not before
         behind = seen if seen is not None else self.range_now()  # what the sensor sees over a low thing
         for _ in range(self.pushes):
             ahead = place[0] - FRONT
             if ahead <= distance + 0.015:
-                if not blind or self.unseen or not again_from_afar:
+                if not blind or self.unseen and not heard or not again_from_afar:
                     break
                 # Only reckoned, and the gripper needs it within a centimetre.
                 again_from_afar -= 1
@@ -438,7 +444,7 @@ class ApproachObject(FaceObject):
                 continue
             # One more look from as near as possible, so that little is left to reckoning.
             goal = LAST_LOOK[0] + 0.01 if self.unseen and ahead > LAST_LOOK[0] + 0.03 else distance
-            seconds = push_seconds(ahead - goal, self.push_travel, boost)
+            seconds = push_seconds(ahead - goal, self.push_travel, boost, 0.0 if seen is None or self.unseen else SPARE)
             before_push = place
             angle = self.push(seconds, math.atan2(place[1], place[0]))
             place = turned((place[0] - self.push_travel * seconds, place[1]), angle)  # about
@@ -453,6 +459,7 @@ class ApproachObject(FaceObject):
             if seen is not None and is_it(seen, ahead, place[0] - FRONT, seconds):
                 place = (seen + FRONT, place[1])
                 self.travelled(ahead - seen, seconds)
+                heard = heard or not self.is_low  # it looks over low things from near
             elif seen is not None and seen + FRONT < place[0]:
                 log.error('something else is in the way')
                 return None
